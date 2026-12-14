@@ -307,6 +307,21 @@ a[data-lightbox]:focus-visible{outline:2px solid var(--accent);outline-offset:-3
   .job-header{flex-direction:column;gap:.25rem}
   .job-dates{white-space:normal}
 }
+/* Recover the narrow layout when a phone is given a desktop-width viewport. */
+html.wide-phone-viewport{scroll-padding-top:calc((var(--nav-height) + 1rem) * var(--phone-viewport-zoom))}
+.wide-phone-viewport .portfolio-home{zoom:var(--phone-viewport-zoom)}
+.wide-phone-viewport :is(.hero-grid,.split,.project-grid,.more-project-grid,.field-work-feature){grid-template-columns:1fr}
+.wide-phone-viewport .cert-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.wide-phone-viewport .section-head{align-items:start;flex-direction:column}
+.wide-phone-viewport .job-header{flex-direction:column;gap:.25rem}
+.wide-phone-viewport .job-dates{white-space:normal}
+.wide-phone-viewport .project-preview{height:210px}
+.wide-phone-viewport .compact .project-preview{height:175px}
+.wide-phone-viewport .field-work-feature-media{min-height:0;border-left:0;border-top:1px solid var(--line)}
+.wide-phone-viewport .menu-button{display:inline-flex}
+.wide-phone-viewport .nav-links{display:none;position:absolute;left:1rem;right:1rem;top:var(--nav-height);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1rem;flex-direction:column;align-items:stretch}
+.wide-phone-viewport .nav-links.open{display:flex}
+
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
   .reveal-pending{opacity:1!important;transform:none!important}

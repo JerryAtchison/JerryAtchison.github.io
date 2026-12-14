@@ -2,6 +2,27 @@ document.querySelectorAll('[data-year]').forEach((element) => {
   element.textContent = new Date().getFullYear();
 });
 
+if (document.body.classList.contains('portfolio-home')) {
+  const phoneInput = window.matchMedia('(hover: none) and (pointer: coarse)');
+  const root = document.documentElement;
+  const fitDesktopViewportToPhone = () => {
+    // Desktop site mode can force a 980px layout onto a much narrower phone.
+    // Compare layout width, not the visual viewport, so pinch zoom stays under user control.
+    const phoneWidth = window.screen.width;
+    const ratio = window.innerWidth / phoneWidth;
+    if (phoneInput.matches && phoneWidth > 0 && phoneWidth <= 600 && ratio >= 1.5) {
+      root.style.setProperty('--phone-viewport-zoom', ratio);
+      root.classList.add('wide-phone-viewport');
+    } else {
+      root.classList.remove('wide-phone-viewport');
+      root.style.removeProperty('--phone-viewport-zoom');
+    }
+  };
+  fitDesktopViewportToPhone();
+  window.addEventListener('resize', fitDesktopViewportToPhone);
+  phoneInput.addEventListener('change', fitDesktopViewportToPhone);
+}
+
 const menuButton = document.querySelector('.menu-button');
 const primaryNav = document.querySelector('#primary-nav');
 
