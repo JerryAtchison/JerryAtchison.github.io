@@ -10,6 +10,14 @@ if (menuButton && primaryNav) {
     const isOpen = primaryNav.classList.toggle('open');
     menuButton.setAttribute('aria-expanded', String(isOpen));
   });
+
+  primaryNav.addEventListener('click', (event) => {
+    if (!event.target.closest('a[href]') || !primaryNav.classList.contains('open')) return;
+
+    if (primaryNav.contains(document.activeElement)) menuButton.focus({ preventScroll: true });
+    primaryNav.classList.remove('open');
+    menuButton.setAttribute('aria-expanded', 'false');
+  });
 }
 
 const imageFilePattern = /\.(?:avif|gif|jpe?g|png|webp)$/i;
