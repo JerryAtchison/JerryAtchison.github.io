@@ -1,14 +1,20 @@
 import {
   announcements, courses, events, faq, icons, languages, libraryBooks,
   locations, resources, rooms, settings, shortcuts, threads,
-} from "./wireframe-data.mjs";
+} from "./wireframe-data.mjs?v=owl-nest";
+import {
+  careerTopics, DAILY_POINTS, degrees, discussions, hrTopics, localDay, points,
+  readProgress, rewards, taskComplete,
+} from "./campus-life.mjs";
 
 const KEY = "campushub_mobile_demo_v1";
 const LEGACY_KEY = "campushub_recruiter_demo_v3";
 const defaults = () => ({
   bookings: [], rsvps: [], balance: 5215, unlocked: false, laundry: false, laundryAlert: false,
   extraCard: false, language: "en", preferences: { push: true, "notice-announcements": true, "notice-messages": true },
+  counseling: "", progress: readProgress(),
 });
+const counselingSlots = { morning: "Next campus weekday · 10:00 AM", afternoon: "Next campus weekday · 2:30 PM" };
 const assignedSlots = rooms.flatMap(([room, , slots]) => slots.map(([id, time, taken]) => ({ room, id, time, taken })));
 const readLocal = (key) => JSON.parse(localStorage.getItem(key) || "null");
 function load() {
@@ -26,6 +32,8 @@ function load() {
       ...Object.fromEntries(["unlocked", "laundry", "laundryAlert", "extraCard"].map((key) => [key, saved[key] === true])),
       language: Object.hasOwn(languages, saved.language) ? saved.language : "en",
       preferences: { ...defaults().preferences, ...saved.preferences },
+      counseling: Object.hasOwn(counselingSlots, saved.counseling) ? saved.counseling : "",
+      progress: readProgress(saved.progress),
     };
   } catch {
     return defaults();
@@ -35,12 +43,16 @@ function load() {
 let state = load();
 const main = document.querySelector("#screen");
 const nav = document.querySelector("#app-tabs");
+const backLink = document.querySelector("#app-back");
 const modal = document.querySelector("#app-dialog");
 const modalContent = document.querySelector("#dialog-content");
 const toast = document.querySelector("#status");
 let toastTimer;
 let confirmAction;
 let activeRoute = "home";
+let parentRoute = "home";
+let renderedLocation;
+let renderedDay;
 let eventFilter = "all";
 let mapQuery = "";
 let libraryQuery = "";
@@ -50,15 +62,17 @@ const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 })[char]);
 const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.info}</svg>`;
-const link = (to, label, style = "") => `<a class="button ${style}" href="#${to}">${esc(label)}</a>`;
+const link = (to, label, style = "", accessibleName = "") => `<a class="button ${style}" href="#${to}"${accessibleName ?
+  ` aria-label="${esc(accessibleName)}"` : ""}>${esc(label)}</a>`;
 const button = (label, action, style = "", extra = "") => `<button type="button" class="button ${style}"
   data-action="${esc(action)}" ${extra}>${esc(label)}</button>`;
 const submit = (label) => `<button type="submit" class="button primary">${esc(label)}</button>`;
 const card = (markup, extra = "") => `<div class="card stack ${extra}">${markup}</div>`;
 const pill = (text, busy = false) => `<span class="pill${busy ? " busy" : ""}">${esc(text)}</span>`;
-const head = (title, intro = "", back = "") => `<div class="screen-head">
-  ${back ? `<a class="back" href="#${back}"><span aria-hidden="true">←</span> Back</a>` : ""}
-  <h1 tabindex="-1">${esc(title)}</h1>${intro ? `<p>${esc(intro)}</p>` : ""}</div>`;
+const head = (title, intro = "", back = "home") => {
+  parentRoute = back;
+  return `<div class="screen-head"><h1 tabindex="-1">${esc(title)}</h1>${intro ? `<p>${esc(intro)}</p>` : ""}</div>`;
+};
 const grid = (items) => `<div class="tile-grid">${items.map(([to, label, glyph, hint], i) => `
   <a class="tile tone-${i % 5}" href="#${to}">${icon(glyph)}<strong>${esc(label)}</strong>
   ${hint ? `<small>${esc(hint)}</small>` : ""}</a>`).join("")}</div>`;
@@ -74,6 +88,13 @@ const segments = (options) => `<nav class="segmented" aria-label="Screen section
 const empty = (text) => `<p class="empty">${esc(text)}</p>`;
 const dollars = (cents) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const balance = () => `<div class="cluster between"><span>Campus balance: <strong>${dollars(state.balance)}</strong></span>${button("Add Funds", "add-funds")}</div>`;
+const dateLabel = (daysAhead = 0, withWeekday = false) => {
+  const date = new Date();
+  date.setDate(date.getDate() + daysAhead);
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short", day: "numeric", ...(withWeekday ? { weekday: "long", year: "numeric" } : {}),
+  }).format(date);
+};
 const textField = (label, value, type = "text") => `<label class="field">${esc(label)}
   <input type="${type}" value="${esc(value)}" readonly></label>`;
 const choice = (label, key) => button(label, `pref:${key}`, "chip", `aria-pressed="${state.preferences[key] === true}"`);
@@ -110,18 +131,22 @@ function confirm(title, text, label, callback) {
 }
 
 function tabGroup(route) {
-  if (["messages", "groups", "announcements"].includes(route)) return "messages";
   const top = route.split("/")[0];
-  if (["resources", "housing", "laundry", "dining", "library", "rooms", "parking", "recreation", "support"].includes(top)) return "resources";
+  if (["messages", "groups", "announcements", "owl-nest", "points"].includes(top)) return "messages";
+  if (["resources", "housing", "laundry", "dining", "library", "rooms", "parking", "recreation", "support", "career", "counseling", "hr", "degrees"].includes(top)) return "resources";
   if (["settings", "accessibility", "language", "notifications", "payments", "help", "about"].includes(top)) return "settings";
   return "home";
 }
 
 function render(focus = false) {
+  renderedLocation = location.href;
+  renderedDay = localDay();
   activeRoute = location.hash.slice(1) || "home";
   const screen = Object.hasOwn(screens, activeRoute) ? screens[activeRoute] : screens.home;
   if (!Object.hasOwn(screens, activeRoute)) activeRoute = "home";
+  parentRoute = "home";
   main.innerHTML = screen();
+  backLink.href = activeRoute === "home" ? "../projects/campushub-mobile-design.html" : `#${parentRoute}`;
   const activeTab = tabGroup(activeRoute);
   nav.hidden = /^(signin|mfa|verify|register)/.test(activeRoute);
   nav.innerHTML = [["home", "home"], ["messages", "message"], ["resources", "campus"], ["settings", "settings"]]
@@ -137,6 +162,21 @@ function render(focus = false) {
   }
 }
 
+function go(route, replace = false) {
+  if (!Object.hasOwn(screens, route) || (route === activeRoute && !replace)) return;
+  const depth = history.state?.campusDepth || 0;
+  const stateEntry = { campusDepth: replace ? depth : depth + 1 };
+  if (replace) history.replaceState(stateEntry, "", `#${route}`);
+  else history.pushState(stateEntry, "", `#${route}`);
+  routeChanged();
+}
+
+function routeChanged() {
+  if (modal.open) modal.close();
+  render(true);
+  if (state.preferences.reader && !toast.textContent) announce(`${main.querySelector("h1").textContent} screen`);
+}
+
 function update(message, returnAction) {
   if (modal.open) modal.close();
   save();
@@ -147,19 +187,21 @@ function update(message, returnAction) {
 }
 
 const screens = {
-  home: () => `<div class="hero"><p class="eyebrow">Thursday, May 14</p>
-    <h1 tabindex="-1">Good Morning, Mya!</h1><p>Your campus, connected.</p></div>
+  home: () => `<div class="hero"><p class="eyebrow">${esc(dateLabel(0, true))}</p>
+    <h1 tabindex="-1">Welcome, Mya!</h1><p>Your campus, connected.</p>
+    <div class="cluster hero-actions">${link("owl-nest", "Visit Owl Nest", "hero-link")}
+    ${link("points", `${points(state.progress)} Campus Points`, "hero-link secondary")}</div></div>
     <section class="stack space-top" aria-labelledby="quick-title"><h2 id="quick-title">Quick Access</h2>${grid(shortcuts)}</section>
     <section class="stack space-top" aria-labelledby="today-title"><h2 id="today-title">On your campus</h2>
     ${row("Reserve a Study Room", "Check availability at the library", "desk", { to: "rooms" })}
     ${row("Campus Events", "Find something to do this week", "calendar", { to: "events" })}</section>`,
 
-  courses: () => head("Courses", "My Courses · Spring 2026", "home") + `<div class="stack">${courses.map(([code, title, time, room, professor]) =>
+  courses: () => head("Courses", "My Courses · Sample 2026–27 schedule", "home") + `<div class="stack">${courses.map(([code, title, time, room, professor]) =>
     card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(code)}</div><p>${esc(time)} · Room ${esc(room)}</p><p>${esc(professor)}</p>`)).join("")}
     <div>${button("Upcoming Courses", "upcoming")}</div></div>`,
 
-  grades: () => head("Grades", "Sample academic record · Spring 2026", "home") + `<div class="stack">${courses.map(([code, title, , , , grade]) =>
-    card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(grade)}</div><p>${esc(code)} · Last updated in May</p>`)).join("")}
+  grades: () => head("Grades", "Sample academic record · 2026–27", "home") + `<div class="stack">${courses.map(([code, title, , , , grade]) =>
+    card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(grade)}</div><p>${esc(code)} · Sample grade</p>`)).join("")}
     <div>${button("View Academic History", "history")}</div></div>`,
 
   messages: () => messagesScreen("inbox"),
@@ -167,7 +209,39 @@ const screens = {
   announcements: () => messagesScreen("announcements"),
   resources: () => head("Campus Resources", "Services and spaces for student life.", "home") +
     `<div class="stack">${grid(resources)}
-    ${row("Student Support", "Advising, tutoring, counseling & financial aid", "help", { to: "support" })}</div>`,
+    ${rows([
+      ["support", "Student Support", "help", "Advising, tutoring, counseling & financial aid"],
+      ["career", "Career Resources", "card", "Internships, career fairs, and interview prep"],
+      ["counseling", "Counseling & Wellness", "access", "Support options and a sample appointment"],
+      ["hr", "Campus HR", "campus", "Student employment, payroll, and onboarding"],
+      ["degrees", "Degree Explorer", "book", "Browse example upcoming programs"],
+    ])}</div>`,
+
+  "owl-nest": () => head("Owl Nest", "A sample campus discussion board. Likes and replies stay in this browser.", "home") +
+    `<div class="stack">${card(`<div class="cluster between"><h2>Campus Points</h2>${pill(`${points(state.progress)} points`)}</div>
+    <p>Check in today and claim points as you explore your campus.</p><div>${link("points", "View Campus Points", "primary")}</div>`, "community-card")}
+    <h2>Campus Discussions</h2>${discussions.map(discussionCard).join("")}</div>`,
+  ...Object.fromEntries(discussions.map((thread) => [`owl-nest/${thread.id}`, () => discussionScreen(thread)])),
+  points: () => pointsScreen(),
+  degrees: () => head("Degree Explorer", "Example upcoming programs for this demo. These are not university announcements.", "resources") +
+    `<div class="stack">${degrees.map(({ id, title, badge, description }) =>
+      card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(badge)}</div><p>${esc(description)}</p>
+      <div>${link(`degrees/${id}`, `Explore ${title}`, "primary")}</div>`)).join("")}</div>`,
+  ...Object.fromEntries(degrees.map((degree) => [`degrees/${degree.id}`, () => degreeScreen(degree)])),
+  career: () => head("Career Resources", "Get ready for your next internship, interview, or campus job.", "resources") +
+    `<div class="stack">${Object.entries(careerTopics).map(([id, [label]]) =>
+      row(label, "View sample career guidance", "card", { to: `career/${id}` })).join("")}
+    ${row("Career Fair", "See the event and save a sample RSVP", "calendar", { to: "events/career" })}
+    ${row("Find a Degree Path", "Compare sample programs in Degree Explorer", "book", { to: "degrees" })}</div>`,
+  ...Object.fromEntries(Object.entries(careerTopics).map(([id, [title, description]]) =>
+    [`career/${id}`, () => head(title, "Career Resources", "career") + card(`<p>${esc(description)}</p>`) ])),
+  counseling: () => counselingScreen(),
+  hr: () => head("Campus HR", "Sample resources for students working on campus.", "resources") +
+    `<div class="stack">${Object.entries(hrTopics).map(([id, [label]]) =>
+      row(label, "Open sample HR guidance", "campus", { to: `hr/${id}` })).join("")}
+    ${row("Find Student Jobs", "See examples in Career Resources", "card", { to: "career/internships" })}</div>`,
+  ...Object.fromEntries(Object.entries(hrTopics).map(([id, [title, description]]) =>
+    [`hr/${id}`, () => head(title, "Campus HR", "hr") + card(`<p>${esc(description)}</p>`) ])),
 
   housing: () => head("Housing", "University Commons · Room 105A", "resources") + `<div class="stack">
     ${card(`<h2>My Apartment</h2>${row("Call Housing Office", "Sample contact", "help", { action: "housing-call" })}`)}
@@ -192,7 +266,7 @@ const screens = {
   "library/online": () => head("Online Library", "Sample digital collections.", "library") + `<div class="stack">
     ${["Articles and databases", "eBooks", "Research guides"].map((name, i) => row(name, "See what’s in this collection", "book", { action: `collection:${i}` })).join("")}</div>`,
   "library/checked": () => head("My Checked Out Items", "Sample library account.", "library") +
-    card(`<h2>The Pragmatic Programmer</h2><p>Due ${state.preferences.renewed ? "June 10 · Renewed" : "May 27"}</p><div>
+    card(`<h2>The Pragmatic Programmer</h2><p>Due ${esc(dateLabel(state.preferences.renewed ? 28 : 14))}${state.preferences.renewed ? " · Renewed" : ""}</p><div>
     ${button(state.preferences.renewed ? "Renewed" : "Renew Book", "renew", "", state.preferences.renewed ? "disabled" : "")}</div>`),
   "support/library": () => head("Library Help", "Ask about research, borrowing, or library access.", "library") +
     card(`<h2>Library Help Desk</h2><p>Sample hours: Monday to Friday, 9 AM to 5 PM.</p><div>${button("Contact the Library", "support:library")}</div>`),
@@ -232,7 +306,8 @@ const screens = {
 
   support: () => head("Student Support", "Find campus services and sample contact information.", "resources") +
     `<div class="stack">${["Advising", "Tutoring", "Counseling", "Financial Aid"].map((label, i) =>
-      row(label, "View service details", "help", { action: `student-support:${i}` })).join("")}
+      row(label, "View service details", "help", i === 2 ? { to: "counseling" } : { action: `student-support:${i}` })).join("")}
+      ${row("Career Resources", "Plan an internship or job search", "card", { to: "career" })}
       ${row("Help & Support", "CampusHub support and FAQs", "help", { to: "help" })}</div>`,
 
   map: () => head("Campus Map", "Explore a sample map of campus.", "home") + `<div class="stack">
@@ -244,10 +319,8 @@ const screens = {
     card(`<h2>From the Main Quad</h2><p>Follow the ${esc(hint.split(" · ").at(-1).toLowerCase())}. Directions are illustrative.</p>
     <div>${link(to === "building" ? "support" : to, to === "building" ? "Open Student Support" : `Open ${label}`)}</div>`)])),
 
-  events: () => head("Campus Events", "Explore upcoming events and save a sample RSVP.", "home") +
-    `<div class="stack"><label class="field">Filter events<select data-input="events">${["all", "Career", "Sports & Rec", "Workshops"].map((filter) =>
-      `<option value="${esc(filter)}"${eventFilter === filter ? " selected" : ""}>${esc(filter === "all" ? "All Events" : filter)}</option>`).join("")}</select></label>
-      <div class="stack" id="event-results">${eventCards()}</div></div>`,
+  events: () => eventsScreen(false),
+  "events/career": () => eventsScreen(true),
 
   settings: () => head("Settings") + `<div class="stack">${card(`<h2>Mingling Mya</h2><p>Demo student account</p>`)}
     ${rows(settings)}<div class="cluster">${button("Logout", "logout")}${button("Reset Demo", "reset")}</div></div>`,
@@ -310,11 +383,12 @@ const screens = {
 
 function messagesScreen(section) {
   const opts = [["messages", "Inbox"], ["groups", "Groups"], ["announcements", "Announcements"]];
-  const items = section === "announcements" ? announcements.map(([title, text, date, to], i) =>
-    row(title, `${date} · ${text}`, "bell", to ? { to } : { action: `announcement:${i}` })) :
+  const items = section === "announcements" ? announcements.map(([title, text, offset, to]) =>
+    row(title, `${dateLabel(offset)} · ${text}`, "bell", { to })) :
     threads.flatMap(([title, text, date, type], i) => section === "groups" && type !== "groups" ? [] :
       [row(title, `${date} · ${text}`, "message", { action: `thread:${i}` })]);
-  return head("Messages", "Inbox, groups, and campus announcements.") + `<div class="stack">${segments(opts)}${items.join("")}
+  return head("Messages", "Inbox, groups, and campus announcements.") + `<div class="stack">${segments(opts)}
+    ${row("Owl Nest", "Discussions and Campus Points", "message", { to: "owl-nest" })}${items.join("")}
     ${section === "announcements" ? `<div>${button("All Announcements", "all-announcements")}</div>` : ""}</div>`;
 }
 
@@ -334,13 +408,92 @@ function roomsScreen(mine) {
     ${row("Contact Student Support", "Need a larger space or have questions?", "help", { to: "support" })}</div>`;
 }
 
-function eventCards() {
-  return events.filter(([, , , kind]) => eventFilter === "all" || kind === eventFilter).map(([id, title, date, kind, description]) => {
+function eventsScreen(careerOnly) {
+  const filters = careerOnly ? `<div>${link("events", "Browse All Events")}</div>` :
+    `<label class="field">Filter events<select data-input="events">${["all", "Career", "Sports & Rec", "Workshops"].map((filter) =>
+    `<option value="${esc(filter)}"${eventFilter === filter ? " selected" : ""}>${esc(filter === "all" ? "All Events" : filter)}</option>`).join("")}</select></label>`;
+  return head(careerOnly ? "Career Fair" : "Campus Events", "Explore a sample week of activities and save a demo RSVP.", careerOnly ? "career" : "home") +
+    `<div class="stack">${filters}<div class="stack" id="event-results">${eventCards(careerOnly ? "Career" : eventFilter)}</div></div>`;
+}
+
+function eventCards(filter = eventFilter) {
+  return events.filter(([, , , kind]) => filter === "all" || kind === filter).map(([id, title, daysAhead, kind, description]) => {
     const saved = state.rsvps.includes(id);
-    return card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(date)}</div><p>${esc(description)}</p>
+    return card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(dateLabel(daysAhead))}</div><p>${esc(description)}</p>
       <div class="cluster between"><small>${esc(kind)}</small>${button(saved ? "Interested / RSVP Saved" : "RSVP", `rsvp:${id}`,
         saved ? "chip" : "", `aria-label="${esc(`${saved ? "Interested / RSVP Saved" : "RSVP"}: ${title}`)}" aria-pressed="${saved}"`)}</div>`);
   }).join("");
+}
+
+function discussionCard(thread, open = false) {
+  const liked = state.progress.likes.includes(thread.id);
+  const replyCount = thread.replies.length + (state.progress.replies[thread.id]?.length || 0);
+  return card(`<div class="cluster between">${pill(thread.topic)}<small>${esc(thread.author)}</small></div>
+    ${open ? "" : `<h2>${esc(thread.title)}</h2>`}<p>${esc(thread.body)}</p>
+    <div class="cluster">
+      ${button(`${liked ? "Liked" : "Like"} · ${thread.likes + Number(liked)}`, `like:${thread.id}`, "chip",
+        `aria-pressed="${liked}" aria-label="${esc(`Like: ${thread.title}`)}"`)}
+      ${open ? `<small>${replyCount} ${replyCount === 1 ? "reply" : "replies"}</small>` :
+    link(`owl-nest/${thread.id}`, `Read Discussion (${replyCount})`, "", `Read Discussion: ${thread.title}`)}
+    </div>`);
+}
+
+function discussionScreen(thread) {
+  const replies = `${thread.replies.map(([author, body]) =>
+    card(`<h3>${esc(author)} · Sample reply</h3><p>${esc(body)}</p>`)).join("")}
+    ${(state.progress.replies[thread.id] || []).map((reply, index) =>
+      card(`<h3>Your Reply</h3><p>${esc(reply)}</p><div>${button("Remove Reply", `remove-reply:${thread.id}/${index}`, "",
+        `aria-label="Remove your reply ${index + 1}"`)}</div>`)).join("")}`;
+  return head(thread.title, "Owl Nest · Local discussion simulation", "owl-nest") +
+    `<div class="stack">${discussionCard(thread, true)}<h2>Replies</h2>${replies}
+    ${card(`<form class="stack" data-form="reply" data-thread="${thread.id}">
+      <label class="field">Write a Reply<textarea name="reply" required maxlength="300" rows="3" placeholder="Share a helpful tip…"></textarea></label>
+      <small>Only saved in this browser. Don’t include personal or sensitive information.</small>
+      <div>${submit("Post Reply")}</div></form>`)}</div>`;
+}
+
+function degreeScreen({ id, title, badge, description, topics, project }) {
+  const completed = state.progress.explored.includes(id);
+  return head(title, badge, "degrees") + `<div class="stack">${card(`<p>${esc(description)}</p>
+    <h2>What You’d Study</h2><ul class="topic-list">${topics.map((topic) => `<li>${esc(topic)}</li>`).join("")}</ul>
+    <h2>Example Class Project</h2><p>${esc(project)}</p>
+    <div class="cluster">${button(completed ? "Explored" : "Mark as Explored", `explore:${id}`, "primary", completed ? "disabled" : "")}
+    ${link("points", "View Campus Points")}</div>`)}</div>`;
+}
+
+function pointsScreen() {
+  const checked = state.progress.days.includes(localDay());
+  const items = rewards.map(({ id, title, detail, points: value, to }) => {
+    const claimed = state.progress.claimed.includes(id);
+    const complete = taskComplete(state.progress, id);
+    const eligible = checked && complete && !claimed;
+    return card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(`+${value} points`)}</div>
+      <p>${esc(detail)}</p><div class="cluster">${claimed ? pill("Claimed") : eligible ?
+      button(`Claim ${value} Points`, `claim:${id}`, "primary") :
+      complete ? pill("Check in today to claim") : link(to, "Go to Activity", "", `Go to Activity: ${title}`)}</div>`);
+  }).join("");
+  return head("Campus Points", "Check in each day, finish activities, and claim your points.", "owl-nest") +
+    `<div class="stack">${card(`<div class="cluster between"><h2>${points(state.progress)} Campus Points</h2>${pill("Demo rewards")}</div>
+      <label class="reward-progress">Activities claimed: ${state.progress.claimed.length} of ${rewards.length}
+      <progress value="${state.progress.claimed.length}" max="${rewards.length}"></progress></label>
+      <p>Points and check-ins stay in this browser and have no cash value.</p>`, "community-card")}
+      ${card(`<div class="cluster between"><h2>Daily Check-In</h2>${pill(`+${DAILY_POINTS} points`)}</div>
+      <p>${checked ? "You’ve checked in today. Come back tomorrow for another check-in." :
+      "Use the sample student account to check in. No password is needed."}</p>
+      <div>${checked ? pill("Signed in today") : button("Sign In for Today", "check-in", "primary")}</div>`)}
+      <h2>Earn Points in Owl Nest</h2>${items}</div>`;
+}
+
+function counselingScreen() {
+  const slot = counselingSlots[state.counseling];
+  return head("Counseling & Wellness", "Explore support options. This is a sample service, not a way to contact a counselor.", "resources") +
+    `<div class="stack">${card(`<h2>Schedule a Check-In</h2>
+    <p>${slot ? `Sample appointment: ${esc(slot)}.` : "Choose a sample time. No personal or health details are collected."}</p>
+    <div>${slot ? button("Cancel Sample Appointment", "counseling-cancel") :
+    button("Book a Sample Appointment", "counseling-book", "primary")}</div>`)}
+    ${card(`<h2>Wellness Resources</h2><p>Explore sample information about stress, academic balance, and talking with a campus counselor.</p>
+    <div>${button("View Wellness Guide", "wellness-guide")}</div>`)}
+    ${row("Student Support", "Advising, tutoring, and other services", "help", { to: "support" })}</div>`;
 }
 
 function books() {
@@ -425,6 +578,15 @@ function campusPayment(service, price) {
   });
 }
 
+function refreshProgress() {
+  try {
+    const stored = readLocal(KEY);
+    if (stored?.progress) state.progress = readProgress(stored.progress);
+  } catch {
+    // Keep using in-memory progress when stored state is unavailable.
+  }
+}
+
 function action(command) {
   const [name, arg] = command.split(":");
   switch (name) {
@@ -446,11 +608,77 @@ function action(command) {
       update(saved ? "RSVP removed." : "RSVP saved in this browser.", command);
       break;
     }
+    case "check-in":
+      confirm("Daily Sign-In", `Check in as Mya for ${DAILY_POINTS} demo points. You can earn this once per local calendar day.`, "Confirm Daily Sign-In", () => {
+        refreshProgress();
+        const today = localDay();
+        if (state.progress.days.includes(today)) {
+          update("You’ve already checked in today.");
+          return;
+        }
+        state.progress.days.push(today);
+        update(`Checked in. You earned ${DAILY_POINTS} Campus Points.`);
+      });
+      break;
+    case "claim": {
+      refreshProgress();
+      const reward = rewards.find(({ id }) => id === arg);
+      if (!reward || !state.progress.days.includes(localDay()) || state.progress.claimed.includes(arg) || !taskComplete(state.progress, arg)) {
+        update("That reward isn’t available to claim.");
+        break;
+      }
+      state.progress.claimed.push(arg);
+      update(`Claimed ${reward.points} Campus Points.`);
+      break;
+    }
+    case "like": {
+      if (!discussions.some(({ id }) => id === arg)) break;
+      refreshProgress();
+      const liked = state.progress.likes.includes(arg);
+      state.progress.likes = liked ? state.progress.likes.filter((id) => id !== arg) : [...state.progress.likes, arg];
+      update(liked ? "Like removed." : "Discussion liked. Visit Campus Points to claim the task.", command);
+      break;
+    }
+    case "remove-reply": {
+      const [id, index] = arg.split("/");
+      if (!discussions.some((thread) => thread.id === id)) break;
+      refreshProgress();
+      const replies = state.progress.replies[id] || [];
+      state.progress.replies[id] = replies.filter((_, position) => position !== Number(index));
+      update("Your reply was removed.");
+      break;
+    }
+    case "explore":
+      if (!degrees.some(({ id }) => id === arg)) break;
+      refreshProgress();
+      if (!state.progress.explored.includes(arg)) state.progress.explored.push(arg);
+      update("Program marked as explored. Visit Campus Points to claim the task.");
+      break;
+    case "counseling-book":
+      dialog("Choose a Sample Appointment", `<form class="stack" data-form="dialog">
+        <p>No appointment is made with a real counselor. Please don’t enter personal details.</p>
+        <label class="field">Sample time<select name="time">${Object.entries(counselingSlots).map(([id, label]) =>
+          `<option value="${id}">${esc(label)}</option>`).join("")}</select></label>
+        <div class="cluster">${submit("Confirm Sample Appointment")}${button("Cancel", "close-dialog")}</div></form>`, (data) => {
+        const slot = data.get("time");
+        if (!Object.hasOwn(counselingSlots, slot)) return;
+        state.counseling = slot;
+        update("Sample counseling appointment saved.");
+      });
+      break;
+    case "counseling-cancel":
+      confirm("Cancel Sample Appointment?", "This only removes the appointment from this browser.", "Cancel Sample Appointment", () => {
+        state.counseling = "";
+        update("Sample counseling appointment canceled.");
+      });
+      break;
+    case "wellness-guide":
+      info("Wellness Guide", "A campus counseling office can help you learn what support is available, how to make an appointment, and what to expect at a first visit.");
+      break;
     case "thread": if (threads[arg]) info(threads[arg][0], threads[arg][1]); break;
-    case "announcement": if (announcements[arg]) info(announcements[arg][0], announcements[arg][1]); break;
     case "all-announcements":
-      dialog("All Announcements", `<div class="stack">${announcements.map(([title, text, date, to]) =>
-        card(`<h3>${esc(title)}</h3><small>${esc(date)}</small><p>${esc(text)}</p>${to ? `<div>${link(to, "Open Resource")}</div>` : ""}`)).join("")}</div>`);
+      dialog("All Announcements", `<div class="stack">${announcements.map(([title, text, offset, to]) =>
+        card(`<h3>${esc(title)}</h3><small>${esc(dateLabel(offset))}</small><p>${esc(text)}</p><div>${link(to, "Open Resource")}</div>`)).join("")}</div>`);
       break;
     case "upcoming": info("Upcoming Courses", "Sample plan: Cloud Security and Software Design in the next term."); break;
     case "history": info("Academic History", "Sample record: Intro to Networking (A), Programming Foundations (A), and Statistics (B)."); break;
@@ -467,7 +695,7 @@ function action(command) {
     case "book": if (libraryBooks[arg]) info(...libraryBooks[arg]); break;
     case "renew":
       state.preferences.renewed = true;
-      update("Sample book renewed through June 10.");
+      update(`Sample book renewed through ${dateLabel(28)}.`);
       break;
     case "add-funds":
       confirm("Add Demo Funds?", "Add $10.00 to your sample campus balance. No money or payment details are involved.", "Add $10.00", () => {
@@ -494,7 +722,7 @@ function action(command) {
       info("Sample Parking Pass Ready", "Demo pass 2525 is ready for the gate. No physical gate or device NFC is controlled.");
       break;
     case "parking-history":
-      info("Parking History", "May 14 · East Garage entry at 8:42 AM. May 13 · East Garage exit at 4:18 PM. Sample activity only.");
+      info("Parking History", `${dateLabel(0)} · East Garage entry at 8:42 AM. ${dateLabel(-1)} · East Garage exit at 4:18 PM. Sample activity only.`);
       break;
     case "student-support": if (supportServices[arg]) info(...supportServices[arg]); break;
     case "support": if (Object.hasOwn(supportDetails, arg)) info(...supportDetails[arg]); break;
@@ -521,11 +749,11 @@ function action(command) {
     case "logout":
       confirm("Log Out of the Demo?", "This opens the sample sign-in screen. Your demo preferences and reservations stay saved.", "Logout", () => {
         modal.close();
-        location.hash = "signin";
+        go("signin");
       });
       break;
     case "reset":
-      confirm("Reset Demo?", "Remove your browser’s sample bookings, RSVPs, campus balance changes, and preferences.", "Reset Demo", () => {
+      confirm("Reset Demo?", "Clear this browser’s sample bookings, RSVPs, appointments, Owl Nest progress, balance changes, and preferences.", "Reset Demo", () => {
         state = defaults();
         mapQuery = libraryQuery = "";
         eventFilter = "all";
@@ -546,8 +774,27 @@ document.addEventListener("click", (event) => {
     return;
   }
   const control = event.target.closest("button[data-action]");
-  if (control) action(control.dataset.action);
-  else if (modal.open && event.target.closest('a[href^="#"]')) modal.close();
+  if (control) {
+    action(control.dataset.action);
+    return;
+  }
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const anchor = event.target.closest("a[href]");
+  if (!anchor) return;
+  if (anchor === backLink) {
+    if (history.state?.campusDepth > 0) {
+      event.preventDefault();
+      history.back();
+    } else if (anchor.getAttribute("href").startsWith("#")) {
+      event.preventDefault();
+      go(parentRoute, true);
+    }
+    return;
+  }
+  if (anchor.getAttribute("href").startsWith("#")) {
+    event.preventDefault();
+    go(anchor.hash.slice(1));
+  }
 });
 
 // Touch browsers don't always apply :active for the duration of a finger press.
@@ -576,7 +823,7 @@ document.addEventListener("submit", (event) => {
   const data = new FormData(form);
   if (form.dataset.form === "dialog") confirmAction?.(data);
   if (form.dataset.form === "verify" && data.get("code") === "123456") {
-    location.hash = "home";
+    go("home");
     announce("Demo verification complete. Welcome back!");
   }
   if (form.dataset.form === "help") {
@@ -585,6 +832,17 @@ document.addEventListener("submit", (event) => {
     document.querySelector("#help-answer").textContent = faq[topic]?.[1] ||
       "I can help with study rooms, laundry, and sample payments. For other topics, try FAQs or Student Support.";
     form.reset();
+  }
+  if (form.dataset.form === "reply") {
+    const id = form.dataset.thread;
+    const reply = String(data.get("reply") || "").trim().slice(0, 300);
+    if (!reply || !discussions.some((thread) => thread.id === id)) {
+      announce("Write a reply before posting.");
+      return;
+    }
+    refreshProgress();
+    state.progress.replies[id] = [...(state.progress.replies[id] || []), reply].slice(-20);
+    update("Reply posted locally. Visit Campus Points to claim the task.");
   }
 });
 
@@ -606,10 +864,13 @@ document.addEventListener("change", (event) => {
   }
 });
 
-window.addEventListener("hashchange", () => {
-  if (modal.open) modal.close();
-  render(true);
-  if (state.preferences.reader && !toast.textContent) announce(`${main.querySelector("h1").textContent} screen`);
+function syncLocation() {
+  if (renderedLocation !== location.href) routeChanged();
+}
+window.addEventListener("popstate", syncLocation);
+window.addEventListener("hashchange", syncLocation);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && renderedDay !== localDay() && ["home", "points", "owl-nest"].includes(activeRoute)) render();
 });
 
 // Chrome's Desktop site mode can ignore the viewport tag on a phone. Keep its

@@ -33,17 +33,17 @@ export const threads = [
 ];
 
 export const announcements = [
-  ["Campus Closed: Memorial Day", "The campus will be closed on Monday, May 26.", "May 14"],
-  ["Tuition Due Reminder", "Summer tuition is due by Friday, May 30.", "May 12"],
-  ["Study Rooms Scheduling", "Use CampusHub to reserve a group study room.", "May 10", "rooms"],
-  ["Laundry Machines Availability", "Check washer and dryer availability before heading downstairs.", "May 8", "laundry"],
+  ["Campus Hours Update", "Check sample library and dining hours before heading to campus.", 0, "library"],
+  ["Registration Reminder", "Explore example programs and plan your next term.", -1, "degrees"],
+  ["Study Rooms Scheduling", "Use CampusHub to reserve a group study room.", -2, "rooms"],
+  ["Laundry Machines Availability", "Check washer and dryer availability before heading downstairs.", -3, "laundry"],
 ];
 
 export const events = [
-  ["evt-career", "Career Fair", "May 16", "Career", "Meet with employers and explore career opportunities."],
-  ["evt-bball", "Basketball Game", "May 16", "Sports & Rec", "Cheer on the team at the campus gym."],
-  ["evt-pool", "Pool Competition", "May 20", "Sports & Rec", "Test your pool skills at the Student Center."],
-  ["evt-improv", "Improv Workshop", "May 23", "Workshops", "Practice quick thinking and public speaking through theater games."],
+  ["evt-career", "Career Fair", 3, "Career", "Meet with employers and explore career opportunities."],
+  ["evt-bball", "Basketball Game", 4, "Sports & Rec", "Cheer on the team at the campus gym."],
+  ["evt-pool", "Pool Competition", 6, "Sports & Rec", "Test your pool skills at the Student Center."],
+  ["evt-improv", "Improv Workshop", 8, "Workshops", "Practice quick thinking and public speaking through theater games."],
 ];
 
 // Keep the previous demo's slot IDs so existing saved reservations carry over.
