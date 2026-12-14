@@ -518,6 +518,7 @@ a[data-lightbox]:focus-visible{outline:2px solid var(--accent);outline-offset:-3
 /* CampusHub clickable PDF prototype */
 .interactive-prototype{
   margin:0 0 2rem;
+  padding:0;
   border:1px solid var(--line);
   border-radius:16px;
   overflow:hidden;
