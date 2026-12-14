@@ -550,6 +550,25 @@ document.addEventListener("click", (event) => {
   else if (modal.open && event.target.closest('a[href^="#"]')) modal.close();
 });
 
+// Touch browsers don't always apply :active for the duration of a finger press.
+let touchPress;
+function releaseTouchPress(event) {
+  if (!touchPress || (event && touchPress.id !== event.pointerId)) return;
+  touchPress.control.classList.remove("is-pressed");
+  touchPress = undefined;
+}
+document.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "touch" || !event.isPrimary) return;
+  const control = event.target.closest(".tile, .button:not(:disabled), .app-tabs a");
+  if (!control) return;
+  releaseTouchPress();
+  touchPress = { id: event.pointerId, control };
+  control.classList.add("is-pressed");
+}, { passive: true });
+window.addEventListener("pointerup", releaseTouchPress);
+window.addEventListener("pointercancel", releaseTouchPress);
+window.addEventListener("blur", () => releaseTouchPress());
+
 document.addEventListener("submit", (event) => {
   const form = event.target;
   if (!form.matches("form[data-form]")) return;

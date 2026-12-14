@@ -52,14 +52,15 @@ svg { display: block; }
 .tile, .row { text-decoration: none; color: var(--ink); text-align: left; }
 .tile { border: 1px solid transparent; border-radius: .85rem; padding: .65rem .25rem; display: flex; flex-direction: column; align-items: center; gap: .4rem; justify-content: center; min-height: 4.65rem; line-height: 1.23; text-align: center; overflow-wrap: anywhere; }
 .tile strong { font-size: .8rem; }
+.tile[href="#announcements"] { background: var(--gold); }
 .tile[href="#announcements"] strong { font-size: .72rem; }
 .tile small { font-size: .74rem; }
 .tone-0 { background: var(--mint); }
 .tone-1 { background: var(--blue); }
 .tone-2 { background: var(--lilac); }
-.tone-3 { background: var(--gold); }
+.tone-3 { background: var(--blue); }
 .tone-4 { background: var(--peach); }
-.tile:hover, .row:hover { border-color: var(--primary); }
+.tile:is(:hover, :active, .is-pressed), .row:is(:hover, :active) { border-color: var(--primary); }
 .card, .row { padding: .8rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--paper); }
 .row { width: 100%; min-height: 3rem; display: flex; gap: .55rem; align-items: center; }
 .row > span:not(.chevron) { flex: 1; }
@@ -102,6 +103,21 @@ dialog::backdrop { background: #152b24aa; }
 .contrast { --ink: #0c2019; --muted: #202e28; --primary: #004332; --line: #627568; --focus: #713100; }
 .color-friendly { --blue: #dceffa; --mint: #d9e8ff; --gold: #ffe4a3; --lilac: #e8e4ec; --peach: #f9e3c9; }
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .tile, .button:not(:disabled), .app-tabs a { transition: transform 150ms ease-out; }
+  :is(.tile, .button:not(:disabled), .app-tabs a):is(:active, .is-pressed) { transform: scale(.98); }
+  dialog[open] { animation: panel-in 180ms ease-out; }
+  .toast:not(:empty) { animation: confirmation-in 160ms ease-out; }
+}
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(.5rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes confirmation-in {
+  from { opacity: 0; transform: translate(-50%, .3rem); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.reduce-motion :is(.tile, .button, .app-tabs a):is(:active, .is-pressed) { transform: none; }
 @media (max-width: 20rem) {
   .tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
