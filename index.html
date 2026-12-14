@@ -8,7 +8,7 @@
 <meta content="#07111f" name="theme-color"/>
 <title>Jerry Atchison | Technical Portfolio</title>
 <link href="assets/favicon.svg" rel="icon" type="image/svg+xml"/>
-<link href="styles.css?v=project-disclosure" rel="stylesheet"/>
+<link href="styles.css?v=project-cards" rel="stylesheet"/>
 </head>
 <body class="portfolio-home">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -70,9 +70,9 @@
 <div class="more-project-grid">
 <article class="project-card compact">
 <div class="project-body">
-<div class="degree-label">Professional field work</div>
 <h3>Gaston Gamma 850 PIM Fault Isolation</h3>
-<p>Corrected crossed transmit lines and coordinated controlled tests with the climbing crew to isolate two failed antenna ports.</p>
+<div class="project-kind">Field case study</div>
+<p>Corrected crossed transmit lines and tested with the climbing crew to isolate two failed antenna ports.</p>
 <div class="selected-work-links">
 <a class="text-link" href="projects/gaston-pim-fault-isolation.html">View Gaston case study →</a>
 </div>
@@ -80,9 +80,9 @@
 </article>
 <article class="project-card compact">
 <div class="project-body">
-<div class="degree-label">College projects · Networking and cloud</div>
 <h3>GadgetMotion &amp; CloudCampusIQ</h3>
-<p>In GadgetMotion, a Cisco lab workstation reached servers in both AWS subnets over the site-to-site VPN with no packet loss in the test. For CloudCampusIQ, I deployed an AWS lab with load balancing and Auto Scaling.</p>
+<div class="project-kind">College project</div>
+<p>A Cisco lab workstation reached servers in both AWS subnets over the site-to-site VPN with no packet loss in the test. The CloudCampusIQ lab used load balancing and Auto Scaling.</p>
 <div class="selected-work-links">
 <a class="text-link" href="projects/gadgetmotion-hybrid-network.html">View GadgetMotion →</a>
 <a class="text-link" href="projects/cloudcampusiq-aws-platform.html">View CloudCampusIQ →</a>
@@ -91,9 +91,9 @@
 </article>
 <article class="project-card compact">
 <div class="project-body">
-<div class="degree-label">College project · Mobile UX</div>
 <h3>CampusHub Mobile and Ubiquitous Design</h3>
-<p>Explore the original college prototype as a clickable PDF, or try the separate AI-assisted browser demo.</p>
+<div class="project-kind">College project</div>
+<p>View the original college prototype as a clickable PDF or try the separate AI-assisted browser demo.</p>
 <div class="selected-work-links">
 <a class="text-link" href="projects/campushub-mobile-design.html">View CampusHub project →</a>
 <a class="text-link" href="campushub-demo/" rel="noopener" target="_blank">Try booking a study room</a>
@@ -270,63 +270,57 @@
 </div>
 <div class="project-grid">
 <article class="project-card">
-<a class="project-preview image-preview project-preview-link" href="projects/cloudcampusiq-aws-platform.html" aria-label="View project"><img alt="CloudCampusIQ Scalable AWS Platform project artifact" src="assets/project-artifacts/cloudcampusiq-architecture.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
 <h3>CloudCampusIQ Scalable AWS Platform</h3>
-<p>Designed and deployed a secure AWS foundation for an online learning platform using a custom VPC, load balancing, Auto Scaling, CloudFront, WAF, monitoring, and budget controls.</p>
+<p>Deployed an AWS lab for an online learning platform with a custom VPC, load balancing, Auto Scaling, and WAF.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/cloudcampusiq-aws-platform.html" aria-label="Open project: CloudCampusIQ Scalable AWS Platform"><img alt="CloudCampusIQ Scalable AWS Platform project artifact" src="assets/project-artifacts/cloudcampusiq-architecture.png"/></a>
 <div class="tags"><span class="tag">AWS</span><span class="tag">VPC</span><span class="tag">CloudFront</span><span class="tag">WAF</span></div>
-<a class="text-link" href="projects/cloudcampusiq-aws-platform.html">View project →</a>
+<a class="text-link" href="projects/cloudcampusiq-aws-platform.html" aria-label="View project: CloudCampusIQ Scalable AWS Platform">View project →</a>
 </div>
 </article>
 <article class="project-card">
-<a class="project-preview image-preview project-preview-link" href="projects/gadgetmotion-hybrid-network.html" aria-label="View project"><img alt="Complete GadgetMotion hybrid Cisco and AWS architecture" src="assets/project-artifacts/gadgetmotion-hybrid-architecture.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · B.S. Cloud &amp; Network Engineering</div>
 <h3>GadgetMotion Hybrid Cisco-AWS Robotics Network</h3>
-<p>Implemented a segmented Cisco CML network, two-subnet AWS VPC, site-to-site IPsec VPN, ACLs, security groups, and eight repeatable validation areas.</p>
+<p>Connected a segmented Cisco CML lab to a two-subnet AWS VPC over IPsec and documented eight repeatable validation areas.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/gadgetmotion-hybrid-network.html" aria-label="Open project: GadgetMotion Hybrid Cisco-AWS Robotics Network"><img alt="Complete GadgetMotion hybrid Cisco and AWS architecture" src="assets/project-artifacts/gadgetmotion-hybrid-architecture.png"/></a>
 <div class="tags"><span class="tag">Cisco CML</span><span class="tag">VLANs</span><span class="tag">AWS</span><span class="tag">IPsec</span></div>
-<a class="text-link" href="projects/gadgetmotion-hybrid-network.html">View project →</a>
+<a class="text-link" href="projects/gadgetmotion-hybrid-network.html" aria-label="View project: GadgetMotion Hybrid Cisco-AWS Robotics Network">View project →</a>
 </div>
 </article>
 <article class="project-card">
-<a class="project-preview image-preview project-preview-link" href="projects/pruhart-hybrid-cloud-automation.html" aria-label="View project"><img alt="Pruhart Health Hybrid Cloud Revision and Workflow Automation project artifact" src="assets/project-artifacts/pruhart-health-hybrid.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · B.S. Cloud &amp; Network Engineering</div>
 <h3>Pruhart Health Hybrid Cloud Revision and Workflow Automation</h3>
-<p>Reworked a healthcare hybrid-cloud design to improve connectivity, identity, security monitoring, analytics workflows, orchestration, and operational resilience.</p>
+<p>Reworked a healthcare hybrid cloud design to improve connectivity, identity, security monitoring, and workflow automation.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/pruhart-hybrid-cloud-automation.html" aria-label="Open project: Pruhart Health Hybrid Cloud Revision and Workflow Automation"><img alt="Pruhart Health Hybrid Cloud Revision and Workflow Automation project artifact" src="assets/project-artifacts/pruhart-health-hybrid.png"/></a>
 <div class="tags"><span class="tag">Hybrid Cloud</span><span class="tag">Healthcare</span><span class="tag">Automation</span></div>
-<a class="text-link" href="projects/pruhart-hybrid-cloud-automation.html">View project →</a>
+<a class="text-link" href="projects/pruhart-hybrid-cloud-automation.html" aria-label="View project: Pruhart Health Hybrid Cloud Revision and Workflow Automation">View project →</a>
 </div>
 </article>
 <article class="project-card">
-<a class="project-preview image-preview project-preview-link" href="projects/retail-merger-security-plan.html" aria-label="View project"><img alt="Retail Merger Multi-Cloud Security Plan project artifact" src="assets/project-artifacts/retail-merger-security.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · B.S. Cloud &amp; Network Engineering</div>
 <h3>Retail Merger Multi-Cloud Security Plan</h3>
-<p>Designed security controls for a merged retail environment spanning on-premises systems and AWS, Azure, and Google Cloud.</p>
+<p>Designed security controls for a retail merger across on-premises systems, AWS, Azure, and Google Cloud.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/retail-merger-security-plan.html" aria-label="Open project: Retail Merger Multi-Cloud Security Plan"><img alt="Retail Merger Multi-Cloud Security Plan project artifact" src="assets/project-artifacts/retail-merger-security.png"/></a>
 <div class="tags"><span class="tag">Multi-Cloud</span><span class="tag">Security</span><span class="tag">Segmentation</span></div>
-<a class="text-link" href="projects/retail-merger-security-plan.html">View project →</a>
+<a class="text-link" href="projects/retail-merger-security-plan.html" aria-label="View project: Retail Merger Multi-Cloud Security Plan">View project →</a>
 </div>
 </article>
 <article class="project-card">
-<a class="project-preview image-preview project-preview-link" href="projects/aws-iaas-web-server.html" aria-label="View project"><img alt="Secure AWS IaaS Web Server Deployment project artifact" src="assets/project-artifacts/aws-iaas-monitoring.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · B.S. Cloud &amp; Network Engineering</div>
 <h3>Secure AWS IaaS Web Server Deployment</h3>
-<p>Provisioned a secured EC2 web server with encrypted storage, controlled network access, logging, and operational monitoring.</p>
+<p>Provisioned an EC2 web server with encrypted storage, controlled access, logging, and monitoring.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/aws-iaas-web-server.html" aria-label="Open project: Secure AWS IaaS Web Server Deployment"><img alt="Secure AWS IaaS Web Server Deployment project artifact" src="assets/project-artifacts/aws-iaas-monitoring.png"/></a>
 <div class="tags"><span class="tag">EC2</span><span class="tag">EBS</span><span class="tag">KMS</span><span class="tag">CloudWatch</span></div>
-<a class="text-link" href="projects/aws-iaas-web-server.html">View project →</a>
+<a class="text-link" href="projects/aws-iaas-web-server.html" aria-label="View project: Secure AWS IaaS Web Server Deployment">View project →</a>
 </div>
 </article>
 <article class="project-card">
-<a class="project-preview image-preview project-preview-link" href="projects/fielder-medical-security-assessment.html" aria-label="View project"><img alt="Fielder Medical Center Security Assessment Report project artifact" src="assets/project-artifacts/fielder-medical-network.jpg"/></a>
 <div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
 <h3>Fielder Medical Center Security Assessment Report</h3>
-<p>Evaluated technical and organizational security risks for a medical center and developed prioritized remediation recommendations.</p>
+<p>Assessed a medical center's technical and organizational security risks and prioritized fixes.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/fielder-medical-security-assessment.html" aria-label="Open project: Fielder Medical Center Security Assessment Report"><img alt="Fielder Medical Center Security Assessment Report project artifact" src="assets/project-artifacts/fielder-medical-network.jpg"/></a>
 <div class="tags"><span class="tag">GRC</span><span class="tag">NIST</span><span class="tag">Risk</span><span class="tag">Healthcare</span></div>
-<a class="text-link" href="projects/fielder-medical-security-assessment.html">View project →</a>
+<a class="text-link" href="projects/fielder-medical-security-assessment.html" aria-label="View project: Fielder Medical Center Security Assessment Report">View project →</a>
 </div>
 </article>
 </div>
@@ -345,17 +339,19 @@
 <summary><span class="projects-closed-label">Show more projects</span><span class="projects-open-label" hidden>Show fewer projects</span></summary>
 <div class="more-project-grid">
 <article class="project-card compact">
-<a class="project-preview image-preview project-preview-link" href="projects/pruhart-ai-network-architecture.html" aria-label="View project"><img alt="AI-Enhanced Network Architecture for Pruhart Health project artifact" src="assets/project-artifacts/pruhart-ai-network.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · B.S. Cloud &amp; Network Engineering</div>
 <h3>AI-Enhanced Network Architecture for Pruhart Health</h3>
-<p>Modeled a multi-location healthcare network with secure connectivity, centralized telemetry, and AI-assisted monitoring and response workflows.</p>
+<p>Modeled a healthcare network with secure connections, centralized telemetry, and AI-assisted monitoring and response.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/pruhart-ai-network-architecture.html" aria-label="Open project: AI-Enhanced Network Architecture for Pruhart Health"><img alt="AI-Enhanced Network Architecture for Pruhart Health project artifact" src="assets/project-artifacts/pruhart-ai-network.png"/></a>
 <div class="tags"><span class="tag">GNS3</span><span class="tag">SIEM/SOAR</span><span class="tag">IPsec</span><span class="tag">AI Ops</span></div>
-<a class="text-link" href="projects/pruhart-ai-network-architecture.html">View project →</a>
+<a class="text-link" href="projects/pruhart-ai-network-architecture.html" aria-label="View project: AI-Enhanced Network Architecture for Pruhart Health">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview code-preview project-preview-link" href="projects/retail-microservices-prototype.html" aria-label="View project"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code>CART_URL = "http://localhost:5002"
+<div class="project-body">
+<h3>Retail Microservices Architecture and Prototype</h3>
+<p>Split retail checkout into cart, inventory, payment, and orchestration services using Python and Flask.</p>
+<a class="project-preview code-preview project-preview-link" href="projects/retail-microservices-prototype.html" aria-label="Open project: Retail Microservices Architecture and Prototype"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code>CART_URL = "http://localhost:5002"
 PAYMENT_URL = "http://localhost:5003"
 
 
@@ -367,26 +363,24 @@ def checkout():
     method = data.get("method", "credit_card")
     amount = data.get("amount", 0)
 </code></pre></a>
-<div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
-<h3>Retail Microservices Architecture and Prototype</h3>
-<p>Refactored a retail checkout example into separate cart, inventory, payment, and orchestration services using Python and Flask.</p>
 <div class="tags"><span class="tag">Python</span><span class="tag">Flask</span><span class="tag">Microservices</span><span class="tag">REST</span></div>
-<a class="text-link" href="projects/retail-microservices-prototype.html">View project →</a>
+<a class="text-link" href="projects/retail-microservices-prototype.html" aria-label="View project: Retail Microservices Architecture and Prototype">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview image-preview project-preview-link" href="projects/midwest-power-ddos-pilot.html" aria-label="View project"><img alt="MidWest Power Cloud-Based AI/ML DDoS Protection Pilot project artifact" src="assets/project-artifacts/midwest-power-ddos.jpg"/></a>
 <div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
 <h3>MidWest Power Cloud-Based AI/ML DDoS Protection Pilot</h3>
-<p>Developed a pilot implementation plan for testing CloudFront, AWS Shield, WAF, CloudWatch, and traffic-response controls.</p>
+<p>Planned a DDoS protection pilot using CloudFront, AWS Shield, WAF, and CloudWatch.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/midwest-power-ddos-pilot.html" aria-label="Open project: MidWest Power Cloud-Based AI/ML DDoS Protection Pilot"><img alt="MidWest Power Cloud-Based AI/ML DDoS Protection Pilot project artifact" src="assets/project-artifacts/midwest-power-ddos.jpg"/></a>
 <div class="tags"><span class="tag">CloudFront</span><span class="tag">Shield</span><span class="tag">WAF</span></div>
-<a class="text-link" href="projects/midwest-power-ddos-pilot.html">View project →</a>
+<a class="text-link" href="projects/midwest-power-ddos-pilot.html" aria-label="View project: MidWest Power Cloud-Based AI/ML DDoS Protection Pilot">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview code-preview project-preview-link" href="projects/ambulance-dispatch-algorithms.html" aria-label="View project"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code>priority_rows = list(csv.DictReader(csvfile))
+<div class="project-body">
+<h3>Emergency Ambulance Dispatch Algorithm Comparison</h3>
+<p>Simulated how dispatch algorithms prioritize calls, compare routes, and select ambulances.</p>
+<a class="project-preview code-preview project-preview-link" href="projects/ambulance-dispatch-algorithms.html" aria-label="Open project: Emergency Ambulance Dispatch Algorithm Comparison"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code>priority_rows = list(csv.DictReader(csvfile))
 
     return location_rows, ambulance_rows, calls_rows, priority_rows
 
@@ -399,16 +393,15 @@ def sort_calls(calls_rows, priority_rows):
         priority_map[call_type] = priority_value
 
     indexed_calls = list(enumerate(calls_rows))</code></pre></a>
-<div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
-<h3>Emergency Ambulance Dispatch Algorithm Comparison</h3>
-<p>Created dispatch simulations that prioritize emergency calls, compare routes, select ambulances, and log results using graph algorithms.</p>
 <div class="tags"><span class="tag">Python</span><span class="tag">Dijkstra</span><span class="tag">Bellman-Ford</span></div>
-<a class="text-link" href="projects/ambulance-dispatch-algorithms.html">View project →</a>
+<a class="text-link" href="projects/ambulance-dispatch-algorithms.html" aria-label="View project: Emergency Ambulance Dispatch Algorithm Comparison">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview code-preview project-preview-link" href="projects/covid19-forecasting-model.html" aria-label="View project"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code>
+<div class="project-body">
+<h3>COVID-19 Case Forecasting Model</h3>
+<p>Prepared case data and evaluated a Random Forest model for a twelve-week forecast.</p>
+<a class="project-preview code-preview project-preview-link" href="projects/covid19-forecasting-model.html" aria-label="Open project: COVID-19 Case Forecasting Model"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code>
 # Read the cleaned/scaled data and scaler file.
 data = pd.read_excel(BASE_DIR / "Covid19_Cleaned_After_Scaling.xlsx")
 scaler = load(BASE_DIR / "Covid19_scaler.joblib")
@@ -420,26 +413,24 @@ y = data[TARGET_COLUMN]
 
 # Split data into training and testing sets.
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)</code></pre></a>
-<div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
-<h3>COVID-19 Case Forecasting Model</h3>
-<p>Built a data-cleaning, feature-preparation, Random Forest training, evaluation, and twelve-week forecasting pipeline.</p>
 <div class="tags"><span class="tag">Python</span><span class="tag">pandas</span><span class="tag">scikit-learn</span></div>
-<a class="text-link" href="projects/covid19-forecasting-model.html">View project →</a>
+<a class="text-link" href="projects/covid19-forecasting-model.html" aria-label="View project: COVID-19 Case Forecasting Model">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview image-preview project-preview-link" href="projects/smart-agriculture-system.html" aria-label="View project"><img alt="Smart Agriculture Computing System project artifact" src="assets/project-artifacts/smart-agriculture.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
 <h3>Smart Agriculture Computing System</h3>
-<p>Designed a precision-agriculture platform connecting sensors, sprinklers, drones, an autonomous tractor, edge processing, and AWS.</p>
+<p>Designed a precision agriculture system connecting field sensors, irrigation, drones, and an autonomous tractor to edge systems and AWS.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/smart-agriculture-system.html" aria-label="Open project: Smart Agriculture Computing System"><img alt="Smart Agriculture Computing System project artifact" src="assets/project-artifacts/smart-agriculture.png"/></a>
 <div class="tags"><span class="tag">IoT</span><span class="tag">Edge</span><span class="tag">AWS</span><span class="tag">Automation</span></div>
-<a class="text-link" href="projects/smart-agriculture-system.html">View project →</a>
+<a class="text-link" href="projects/smart-agriculture-system.html" aria-label="View project: Smart Agriculture Computing System">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview code-preview project-preview-link" href="projects/weather-program-conversion.html" aria-label="View project"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code># Weather module for the Weather program
+<div class="project-body">
+<h3>Fortran Weather Program and Python Conversion</h3>
+<p>Compared modular Fortran and object-oriented Python by implementing the same weather calculations in both.</p>
+<a class="project-preview code-preview project-preview-link" href="projects/weather-program-conversion.html" aria-label="Open project: Fortran Weather Program and Python Conversion"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code># Weather module for the Weather program
 # Created September 2024
 # Converted to Python OOP
 
@@ -452,36 +443,33 @@ class Weather:
         self._w_code = wc
         self._description = ""
 </code></pre></a>
-<div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
-<h3>Fortran Weather Program and Python Conversion</h3>
-<p>Implemented the same weather calculations in modular Fortran and object-oriented Python to compare language structure and design.</p>
 <div class="tags"><span class="tag">Fortran</span><span class="tag">Python</span><span class="tag">OOP</span></div>
-<a class="text-link" href="projects/weather-program-conversion.html">View project →</a>
+<a class="text-link" href="projects/weather-program-conversion.html" aria-label="View project: Fortran Weather Program and Python Conversion">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview image-preview project-preview-link" href="projects/campushub-mobile-design.html" aria-label="View project"><img alt="CampusHub Mobile and Ubiquitous Design project artifact" src="assets/project-artifacts/campushub-home.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
 <h3>CampusHub Mobile and Ubiquitous Design</h3>
-<p>Created a mobile campus-services concept with user requirements, device interactions, protocols, accessibility planning, and a clickable multi-screen prototype.</p>
+<p>Created a clickable campus services prototype with mobile interaction and accessibility requirements.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/campushub-mobile-design.html" aria-label="Open project: CampusHub Mobile and Ubiquitous Design"><img alt="CampusHub Mobile and Ubiquitous Design project artifact" src="assets/project-artifacts/campushub-home.png"/></a>
 <div class="tags"><span class="tag">Mobile UX</span><span class="tag">Wireframes</span><span class="tag">Accessibility</span></div>
-<a class="text-link" href="projects/campushub-mobile-design.html">View project →</a>
+<a class="text-link" href="projects/campushub-mobile-design.html" aria-label="View project: CampusHub Mobile and Ubiquitous Design">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview image-preview project-preview-link" href="projects/synesthortech-hybrid-cloud-transition.html" aria-label="View project"><img alt="Strategic Hybrid Cloud Transition Plan for SynesthorTech project artifact" src="assets/project-artifacts/synesthortech-existing.png"/></a>
 <div class="project-body">
-<div class="degree-label">College project · B.S. Cloud &amp; Network Engineering</div>
 <h3>Strategic Hybrid Cloud Transition Plan for SynesthorTech</h3>
-<p>Developed a phased transition plan for moving selected analytics workloads from legacy infrastructure into a secure hybrid cloud.</p>
+<p>Planned a phased move for analytics workloads from legacy infrastructure to a secure hybrid cloud.</p>
+<a class="project-preview image-preview project-preview-link" href="projects/synesthortech-hybrid-cloud-transition.html" aria-label="Open project: Strategic Hybrid Cloud Transition Plan for SynesthorTech"><img alt="Strategic Hybrid Cloud Transition Plan for SynesthorTech project artifact" src="assets/project-artifacts/synesthortech-existing.png"/></a>
 <div class="tags"><span class="tag">Hybrid Cloud</span><span class="tag">Migration</span><span class="tag">Security</span></div>
-<a class="text-link" href="projects/synesthortech-hybrid-cloud-transition.html">View project →</a>
+<a class="text-link" href="projects/synesthortech-hybrid-cloud-transition.html" aria-label="View project: Strategic Hybrid Cloud Transition Plan for SynesthorTech">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview code-preview project-preview-link" href="projects/retail-design-patterns.html" aria-label="View project"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code># Snippet 1: Cart Component
+<div class="project-body">
+<h3>Retail Design Pattern Analysis and Refactoring</h3>
+<p>Refactored retail components using repository, strategy, and observer patterns.</p>
+<a class="project-preview code-preview project-preview-link" href="projects/retail-design-patterns.html" aria-label="Open project: Retail Design Pattern Analysis and Refactoring"><div class="preview-topline"><span></span><span></span><span></span></div><pre><code># Snippet 1: Cart Component
 # Refactored from Singleton pattern to Repository pattern
 # Carts are now stored separately by cart_id so each user can have their own cart instead of sharing one cart across the entire application.
 
@@ -496,32 +484,26 @@ class Cart:
         self.items.append((item, quantity))
         print(f"Added {quantity} {item}(s) to cart.")
 </code></pre></a>
-<div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
-<h3>Retail Design Pattern Analysis and Refactoring</h3>
-<p>Analyzed retail components and refactored them using repository, strategy, observer, and other object-oriented design patterns.</p>
 <div class="tags"><span class="tag">Python</span><span class="tag">Design Patterns</span><span class="tag">Refactoring</span></div>
-<a class="text-link" href="projects/retail-design-patterns.html">View project →</a>
+<a class="text-link" href="projects/retail-design-patterns.html" aria-label="View project: Retail Design Pattern Analysis and Refactoring">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview text-preview project-preview-link" href="projects/5g-network-architecture.html" aria-label="View project"><span>5G Core · RAN · MEC · Network Slicing</span></a>
 <div class="project-body">
-<div class="degree-label">College project · M.S. Computer Science</div>
 <h3>5G Network Architecture Analysis</h3>
-<p>Analyzed 5G as a distributed computing platform, including radio access, core services, edge computing, slicing, security, and sustainability.</p>
+<p>Analyzed 5G as a distributed platform, covering radio access, the core network, edge computing, slicing, and security.</p>
+<a class="project-preview text-preview project-preview-link" href="projects/5g-network-architecture.html" aria-label="Open project: 5G Network Architecture Analysis"><span>5G Core · RAN · MEC · Network Slicing</span></a>
 <div class="tags"><span class="tag">5G</span><span class="tag">MEC</span><span class="tag">Network Slicing</span></div>
-<a class="text-link" href="projects/5g-network-architecture.html">View project →</a>
+<a class="text-link" href="projects/5g-network-architecture.html" aria-label="View project: 5G Network Architecture Analysis">View project →</a>
 </div>
 </article>
 <article class="project-card compact">
-<a class="project-preview text-preview project-preview-link" href="projects/equipment-upgrade-leadership.html" aria-label="View project"><span>Leadership Styles · Communication · Change Management</span></a>
 <div class="project-body">
-<div class="degree-label">College project · B.S. Cloud &amp; Network Engineering</div>
 <h3>IT Leadership, Communication, and Change Management</h3>
-<p>Analyzed two workplace scenarios involving process adoption and pilot-team selection, then developed recommendations for leadership, communication, consensus-building, training, and change management.</p>
+<p>Recommended how to introduce a new process and select a pilot team in two workplace scenarios.</p>
+<a class="project-preview text-preview project-preview-link" href="projects/equipment-upgrade-leadership.html" aria-label="Open project: IT Leadership, Communication, and Change Management"><span>Leadership Styles · Communication · Change Management</span></a>
 <div class="tags"><span class="tag">Leadership</span><span class="tag">Change Management</span><span class="tag">Communication</span></div>
-<a class="text-link" href="projects/equipment-upgrade-leadership.html">View project →</a>
+<a class="text-link" href="projects/equipment-upgrade-leadership.html" aria-label="View project: IT Leadership, Communication, and Change Management">View project →</a>
 </div>
 </article>
 </div>
