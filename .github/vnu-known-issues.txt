@@ -1,0 +1,7 @@
+# Existing markup exceptions. Remove these when the corresponding markup is fixed.
+# CampusHub's current tab markup:
+.*Every active “role=tab” element must have a corresponding “role=tabpanel” element.*
+# Field-work case metric containers:
+.*The “aria-label” attribute must not be specified on any “div” element.*
+# The existing résumé URL contains literal spaces:
+.*Bad value “assets/resume/Resume - Jerry Atchison\.pdf”.*

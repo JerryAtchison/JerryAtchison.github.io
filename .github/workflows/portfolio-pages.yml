@@ -1,0 +1,76 @@
+name: Portfolio CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Keep checks read-only and serialize releases from the same branch.
+permissions:
+  contents: read
+concurrency:
+  group: portfolio-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate HTML and CSS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Java for the Nu Html Checker
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install the pinned validator
+        run: npm install --prefix "$RUNNER_TEMP/portfolio-tools" --no-audit --no-fund --ignore-scripts vnu-jar@26.12.12
+
+      # Stage tracked site files only; keep CI configuration out of the public artifact.
+      - name: Stage static files
+        run: |
+          mkdir -p "$RUNNER_TEMP/portfolio-site"
+          git archive HEAD -- . ':(exclude).github' ':(exclude)README.md' |
+            tar -x -C "$RUNNER_TEMP/portfolio-site"
+
+      - name: Check HTML markup
+        run: |
+          java -jar "$RUNNER_TEMP/portfolio-tools/node_modules/vnu-jar/build/dist/vnu.jar" \
+            --errors-only --skip-non-html --filterfile .github/vnu-known-issues.txt \
+            "$RUNNER_TEMP/portfolio-site"
+
+      - name: Check CSS stylesheets
+        run: |
+          java -jar "$RUNNER_TEMP/portfolio-tools/node_modules/vnu-jar/build/dist/vnu.jar" \
+            --errors-only --skip-non-css "$RUNNER_TEMP/portfolio-site"
+
+      # Pull requests validate only. Package the checked files for releases from main.
+      - name: Upload the checked site as a Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/portfolio-site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      # One-time repository setting: Settings → Pages → Source → GitHub Actions.
+      - name: Publish the validated site
+        id: publish
+        uses: actions/deploy-pages@v4
