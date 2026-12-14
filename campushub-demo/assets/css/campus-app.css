@@ -30,18 +30,22 @@ small, .muted { color: var(--muted); }
 svg { display: block; }
 .icon { width: 1.35rem; height: 1.35rem; flex: none; }
 .shell { max-width: 29rem; min-height: 100dvh; margin-inline: auto; display: flex; flex-direction: column; background: var(--base); }
-.app-header { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 1px solid var(--line); padding: .55rem .75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .35rem; align-items: center; }
+.app-header { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 1px solid var(--line); overflow: clip; }
+.app-toolbar { padding: .55rem .75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .35rem; align-items: center; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; text-decoration: none; color: var(--ink); font-size: 1.1rem; font-weight: 850; letter-spacing: -.025em; }
 .brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .65rem; background: var(--primary); color: #fff; }
 .header-back { display: inline-flex; align-items: center; gap: .3rem; padding-inline: .35rem; min-height: 2.75rem; justify-self: start; font-size: .85rem; font-weight: 800; text-decoration: none; }
 .header-alert { display: grid; place-items: center; justify-self: end; width: 2.75rem; height: 2.75rem; border-radius: .7rem; background: var(--gold); color: var(--ink); }
-.notice { margin: 0; background: var(--mint); padding: .42rem 1rem; color: var(--ink); font-size: .75rem; }
+.notice-strip { display: grid; min-height: 3rem; background: var(--mint); color: var(--ink); font-size: .75rem; }
+.notice-strip > p { grid-area: 1 / 1; align-content: center; padding: .35rem 1rem; }
+#status:not(:empty) { font-weight: 750; }
+#status:not(:empty) + .notice { visibility: hidden; }
 .screen { flex: 1; padding: 1rem 1rem 1.5rem; }
 .screen:focus, .screen h1:focus { outline: none; }
 .stack { display: grid; gap: .8rem; }
 .screen-head { display: grid; gap: .35rem; margin-bottom: 1rem; }
 .screen-head p { color: var(--muted); font-size: .9rem; }
-.screen :is(a, button, input, select, textarea) { scroll-margin-block: 4.5rem; }
+.screen :is(a, button, input, select, textarea) { scroll-margin-block: 7.5rem 4.5rem; }
 .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 8.6rem; padding: 1.1rem; border-radius: 1.15rem; background: #0c5846; color: #fff; }
 .hero::after { content: ""; position: absolute; z-index: -1; width: 11rem; height: 11rem; right: -3rem; bottom: -6.3rem; border-radius: 50%; background: #287c61; box-shadow: 0 0 0 1.35rem #216b55; }
 .hero p { color: #e3f3e8; font-size: .85rem; }
@@ -104,8 +108,6 @@ svg { display: block; }
 .app-tabs a { display: flex; flex-direction: column; gap: .1rem; align-items: center; justify-content: center; min-height: 3rem; border-radius: .65rem; text-decoration: none; color: var(--muted); font-size: .7rem; font-weight: 750; overflow-wrap: anywhere; }
 .app-tabs a[aria-current="page"] { color: var(--primary); background: var(--mint); }
 .app-tabs a:focus-visible { outline-offset: -3px; }
-.toast { z-index: 3; position: fixed; bottom: calc(4.5rem + env(safe-area-inset-bottom)); width: min(25rem, calc(100% - 2rem)); left: 50%; transform: translateX(-50%); pointer-events: none; }
-.toast:not(:empty) { padding: .7rem .85rem; color: #fff; background: #163d30; border-radius: .75rem; box-shadow: 0 .4rem 1.5rem #0003; font-weight: 650; }
 dialog { padding: 0; width: min(26rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); color: var(--ink); }
 dialog::backdrop { background: #152b24aa; }
 .dialog-head { display: flex; align-items: center; gap: .7rem; justify-content: space-between; border-bottom: 1px solid var(--line); padding: .65rem 1rem; }
@@ -121,15 +123,15 @@ dialog::backdrop { background: #152b24aa; }
   .tile, .button:not(:disabled), .app-tabs a { transition: transform 150ms ease-out; }
   :is(.tile, .button:not(:disabled), .app-tabs a):is(:active, .is-pressed) { transform: scale(.98); }
   dialog[open] { animation: panel-in 180ms ease-out; }
-  .toast:not(:empty) { animation: confirmation-in 160ms ease-out; }
+  #status:not(:empty) { animation: confirmation-in 160ms ease-out; }
 }
 @keyframes panel-in {
   from { opacity: 0; transform: translateY(.5rem); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes confirmation-in {
-  from { opacity: 0; transform: translate(-50%, .3rem); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .reduce-motion :is(.tile, .button, .app-tabs a):is(:active, .is-pressed) { transform: none; }
 @media (max-width: 20rem) {

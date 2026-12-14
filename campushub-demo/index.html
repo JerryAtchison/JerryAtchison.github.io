@@ -7,22 +7,27 @@
   <meta name="description" content="Try CampusHub, an interactive college app simulation based on the original mobile wireframe.">
   <title>CampusHub | Your campus, connected</title>
   <link rel="icon" type="image/svg+xml" href="./assets/img/campus-mark.svg">
-  <link rel="stylesheet" href="./assets/css/campus-app.css?v=campus-rewards">
+  <link rel="stylesheet" href="./assets/css/campus-app.css?v=header-status">
 </head>
 <body>
   <a class="skip" href="#screen">Skip to app content</a>
   <div class="shell">
     <header class="app-header">
-      <a class="header-back" id="app-back" href="../projects/campushub-mobile-design.html"><span aria-hidden="true">←</span> Back</a>
-      <a class="brand" href="#home">
-        <img class="brand-mark" src="./assets/img/campus-mark.svg" width="32" height="32" alt="">
-        CampusHub
-      </a>
-      <a class="header-alert" href="#announcements" aria-label="Campus announcements">
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0l2 6H4zM9 20h6"/></svg>
-      </a>
+      <div class="app-toolbar">
+        <a class="header-back" id="app-back" href="../projects/campushub-mobile-design.html"><span aria-hidden="true">←</span> Back</a>
+        <a class="brand" href="#home">
+          <img class="brand-mark" src="./assets/img/campus-mark.svg" width="32" height="32" alt="">
+          CampusHub
+        </a>
+        <a class="header-alert" href="#announcements" aria-label="Campus announcements">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0l2 6H4zM9 20h6"/></svg>
+        </a>
+      </div>
+      <div class="notice-strip">
+        <p id="status" role="status"></p>
+        <p class="notice">Sample campus data. No real accounts, payments, or reservations.</p>
+      </div>
     </header>
-    <p class="notice">Sample campus data. No real accounts, payments, or reservations.</p>
     <main id="screen" class="screen" tabindex="-1">
       <noscript>
         <h1>CampusHub</h1>
@@ -31,7 +36,6 @@
     </main>
     <nav id="app-tabs" class="app-tabs" aria-label="CampusHub navigation" hidden></nav>
   </div>
-  <div id="status" class="toast" role="status"></div>
   <dialog id="app-dialog" aria-labelledby="dialog-title">
     <div class="dialog-head">
       <h2 id="dialog-title"></h2>
