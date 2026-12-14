@@ -85,6 +85,23 @@ svg { display: block; }
 .reward-card { display: grid; grid-template-columns: minmax(4rem, 29%) minmax(0, 1fr); align-items: start; gap: .8rem; }
 .reward-card img { display: block; width: 100%; height: auto; border-radius: .65rem; border: 1px solid var(--line); }
 .reward-card p { margin-top: .2rem; font-size: .875rem; }
+.laundry-phase { font-weight: 750; }
+.laundry-time { font-variant-numeric: tabular-nums; }
+.laundry-time span { color: var(--primary); font-size: 1.45rem; font-weight: 850; }
+.pick-panel { border-color: #9cbcaf; background: var(--mint); }
+.pick-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.pick-card {
+  display: grid; align-content: center; justify-items: center; gap: .25rem;
+  min-width: 0; min-height: 5.5rem; padding: .5rem .15rem; overflow-wrap: anywhere;
+  border: 2px solid #e6c16a; border-radius: .65rem; background: #075b48;
+  color: #ffe3a2; font-weight: 800; line-height: 1.15;
+}
+.pick-card span { font-size: 1.4rem; }
+.pick-card small { color: inherit; }
+.pick-card:disabled { cursor: default; }
+.pick-card.revealed { color: #163d30; background: #ffe3a2; border-color: #946518; }
+.pick-result { font-weight: 750; }
+.pick-result:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .topic-list { margin: 0; padding-inline-start: 1.15rem; }
 .button, .segmented a, .chip {
   display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem;
@@ -124,6 +141,7 @@ dialog::backdrop { background: #152b24aa; }
   :is(.tile, .button:not(:disabled), .app-tabs a):is(:active, .is-pressed) { transform: scale(.98); }
   dialog[open] { animation: panel-in 180ms ease-out; }
   #status:not(:empty) { animation: confirmation-in 160ms ease-out; }
+  .pick-card.pick-flip { animation: pick-reveal 260ms ease-out; }
 }
 @keyframes panel-in {
   from { opacity: 0; transform: translateY(.5rem); }
@@ -132,6 +150,10 @@ dialog::backdrop { background: #152b24aa; }
 @keyframes confirmation-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+@keyframes pick-reveal {
+  from { transform: perspective(20rem) rotateY(80deg); }
+  to { transform: perspective(20rem) rotateY(0); }
 }
 .reduce-motion :is(.tile, .button, .app-tabs a):is(:active, .is-pressed) { transform: none; }
 @media (max-width: 20rem) {

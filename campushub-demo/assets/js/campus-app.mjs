@@ -3,14 +3,15 @@ import {
   locations, resources, rooms, settings, shortcuts, threads,
 } from "./wireframe-data.mjs?v=campus-rewards";
 import {
-  activities, careerTopics, catalog, degrees, discussions, earnedPoints, hrTopics, points,
-  readProgress, taskComplete,
-} from "./campus-life.mjs?v=campus-rewards";
+  activities, campusWeek, careerTopics, catalog, degrees, discussions, earnedPoints, hrTopics,
+  points, readProgress, shufflePick, taskComplete, weeklyBonus, weekRule,
+} from "./campus-life.mjs?v=weekly-preview";
 
 const KEY = "campushub_mobile_demo_v1";
 const LEGACY_KEY = "campushub_recruiter_demo_v3";
+const laundrySeconds = 20;
 const defaults = () => ({
-  bookings: [], rsvps: [], balance: 5215, unlocked: false, laundry: false, laundryAlert: false,
+  bookings: [], rsvps: [], balance: 5215, unlocked: false, cycleEnd: null, laundryAlert: false,
   extraCard: false, language: "en", preferences: { push: true, "notice-announcements": true, "notice-messages": true },
   counseling: "", progress: readProgress(),
 });
@@ -35,7 +36,8 @@ function load() {
     return {
       ...defaults(), bookings: [...new Map(bookings.map((row) => [row.id, row])).values()], rsvps,
       balance: Number.isSafeInteger(saved.balance) && saved.balance >= 0 ? saved.balance : defaults().balance,
-      ...Object.fromEntries(["unlocked", "laundry", "laundryAlert", "extraCard"].map((key) => [key, saved[key] === true])),
+      ...Object.fromEntries(["unlocked", "laundryAlert", "extraCard"].map((key) => [key, saved[key] === true])),
+      cycleEnd: Number.isSafeInteger(saved.cycleEnd) && saved.cycleEnd > 0 ? saved.cycleEnd : null,
       language: Object.hasOwn(languages, saved.language) ? saved.language : "en",
       preferences: { ...defaults().preferences, ...saved.preferences },
       counseling: Object.hasOwn(counselingSlots, saved.counseling) ? saved.counseling : "",
@@ -59,6 +61,9 @@ let activeRoute = "home";
 let parentRoute = "home";
 let renderedLocation;
 let renderedDay;
+let renderedWeek;
+let practicePick;
+let memoryOnly = false;
 let eventFilter = "all";
 let mapQuery = "";
 let libraryQuery = "";
@@ -116,9 +121,23 @@ function announce(message) {
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
+    memoryOnly = false;
+    return true;
   } catch {
-    // The demo can still be used with in-memory state when storage is disabled.
+    memoryOnly = true;
+    return false;
   }
+}
+
+// Read the latest state inside a same-origin lock so two tabs cannot both
+// spend the same balance or overwrite a weekly result.
+function withLatestState(operation) {
+  const run = () => {
+    if (!memoryOnly) state = load();
+    operation();
+  };
+  if (navigator.locks) void navigator.locks.request(KEY, run);
+  else run();
 }
 
 function dialog(title, markup, callback) {
@@ -153,6 +172,7 @@ function render(focus = false) {
   if (canonical !== hash) history.replaceState(history.state, "", `#${canonical}`);
   renderedLocation = location.href;
   renderedDay = dateLabel(0, true);
+  renderedWeek = campusWeek().key;
   activeRoute = canonical || "home";
   const screen = Object.hasOwn(screens, activeRoute) ? screens[activeRoute] : screens.home;
   if (!Object.hasOwn(screens, activeRoute)) activeRoute = "home";
@@ -185,6 +205,7 @@ function go(route, replace = false) {
 
 function routeChanged() {
   if (modal.open) modal.close();
+  practicePick = undefined;
   render(true);
   if (state.preferences.reader && !toast.textContent) announce(`${main.querySelector("h1").textContent} screen`);
 }
@@ -203,6 +224,9 @@ const screens = {
     <h1 tabindex="-1">Welcome, Mya!</h1><p>Your campus, connected.</p>
     <div class="cluster hero-actions">${link("community", "Campus Community", "hero-link")}
     ${link("points", `${points(state.progress)} Campus Points`, "hero-link secondary")}</div></div>
+    <section class="stack space-top" aria-labelledby="daily-title"><h2 id="daily-title">Campus essentials</h2>${grid([
+      ["rooms", "Book a room", "desk"], ["laundry", "Check laundry", "laundry"], ["dining/menu", "See today’s menu", "dining"],
+    ])}</section>
     <section class="stack space-top" aria-labelledby="quick-title"><h2 id="quick-title">Quick Access</h2>${grid(shortcuts)}</section>
     <section class="stack space-top" aria-labelledby="today-title"><h2 id="today-title">On your campus</h2>
     ${row("Reserve a Study Room", "Check availability at the library", "desk", { to: "rooms" })}
@@ -290,14 +314,7 @@ const screens = {
   rooms: () => roomsScreen(false),
   "rooms/mine": () => roomsScreen(true),
 
-  laundry: () => head("Laundry", "Maple Hall · Sample availability", "resources") + `<div class="stack">
-    ${card(`<h2>Available machines</h2><p>Washers #1, #3, #5 · Dryers #1, #3, #5</p>
-      <p>Washer $1.25 · Dryer $1.00</p>${balance()}`)}
-    ${card(`<h2>Start a cycle</h2><div class="cluster">${button("Scan Student ID Card", "laundry-scan")}${button("Tap to Pay with NFC", "laundry-pay", "primary")}</div>`)}
-    ${card(`<h2>My Laundry</h2><p>${state.laundry ? "Dryer 2 · 75% complete · 12 min left (sample)" : "No machines tracked yet."}</p>
-      <div class="cluster">${button(state.laundry ? "Remove Machine" : "Add Machine to My Laundry", "laundry-track")}
-      ${button(state.laundryAlert ? "Turn Off Done Alert" : "Notify me When Done", "laundry-alert", "chip", `aria-pressed="${state.laundryAlert}"`)}</div>`)}
-    </div>`,
+  laundry: () => laundryScreen(),
 
   dining: () => head("Dining Hall", "Today’s hours: 7:00 AM to 9:00 PM", "resources") + `<div class="stack">
     ${card(`<h2>Campus dining</h2><p>See sample meals and practice checking in at the counter.</p>
@@ -305,7 +322,7 @@ const screens = {
     ${card(`<h2>Student Pass</h2>${balance()}<div class="cluster">
       ${button("Scan Student ID Card", "dining-scan")}${button("Tap to Pay with NFC", "dining-pay")}</div>`)}
     </div>`,
-  "dining/menu": () => head("Dining Menu", "Sample Thursday menu", "dining") + `<div class="stack">${[
+  "dining/menu": () => head("Dining Menu", "Today’s sample menu", "dining") + `<div class="stack">${[
     ["Campus Bowl", "Rice, roasted vegetables, and lemon dressing · $5.00"], ["Grilled Chicken Sandwich", "With fruit or a side salad · $6.75"],
     ["Garden Wrap", "Hummus, greens, and cucumber · $5.50"],
   ].map(([label, hint]) => card(`<h2>${esc(label)}</h2><p>${esc(hint)}</p>`)).join("")}</div>`,
@@ -487,13 +504,57 @@ function pointsScreen() {
       button(`Claim ${value} Points`, `claim:${id}`, "primary", `aria-label="${esc(`Claim ${value} Points: ${title}`)}"`) :
       link(to, "Go to Activity", "", `Go to Activity: ${title}`)}</div>`);
   }).join("");
-  return head("Campus Points", "Finish activities and claim each reward once. No daily check-in needed.", "community") +
+  return head("Campus Points", "Nine one-time tasks are worth 110 points total. No daily check-in needed.", "community") +
     `<div class="stack">${segments([["points", "Earn Points"], ["rewards", "Redeem Rewards"]])}
       ${card(`<div class="cluster between"><h2>${points(state.progress)} points available</h2>${pill(`${earnedPoints(state.progress)} earned`)}</div>
       <label class="reward-progress">Activities claimed: ${state.progress.claimed.length} of ${activities.length}
       <progress value="${state.progress.claimed.length}" max="${activities.length}"></progress></label>
       <p>Points stay in this browser and have no cash value.</p>`, "community-card")}
-      <h2>Ways to Earn</h2>${items}</div>`;
+      ${weeklyActivity()}
+      <h2>One-time tasks</h2>${items}</div>`;
+}
+
+function weeklyActivity() {
+  const week = campusWeek();
+  const completed = Boolean(state.progress.weeks[week.key]);
+  return card(`<div class="cluster between"><h2>Weekly activity</h2>${pill(`+${weeklyBonus} points`)}</div>
+    <p>${esc(week.title)}. ${completed ? "Completed this week." : "Points are added automatically the first time you do it this week."}</p>
+    <small>${weekRule}</small>
+    <div>${completed ? pill("Points earned") : link(week.to, "Go to weekly activity")}</div>`);
+}
+
+function pickCards(mode, { deck, pick }, key = "", locked = false) {
+  return `<div class="pick-cards" role="group" aria-label="${mode === "weekly" ? "Weekly Campus Pick" : "Practice cards"}">
+    ${["Library", "Quad", "Student Center"].map((label, index) => {
+      const revealed = index === pick;
+      const face = revealed ? `+${deck[index]}` : "✦";
+      const name = revealed ? `${label}: ${deck[index]} ${mode === "practice" ? "practice " : ""}points` : `Flip ${label} ${mode === "practice" ? "practice " : ""}card`;
+      return `<button type="button" class="pick-card${revealed ? " revealed" : ""}"
+        data-action="pick-${mode}:${key}/${index}" aria-label="${name}" ${locked || pick !== null ? "disabled" : ""}>
+        <span aria-hidden="true">${face}</span><small>${label}</small></button>`;
+    }).join("")}</div>`;
+}
+
+function pickResult(mode, pick) {
+  const award = pick.deck[pick.pick];
+  return `<p id="${mode}-result" class="pick-result" tabindex="-1">${mode === "weekly" ?
+    `Weekly pick: ${award ? `+${award} points added.` : "0 points. No points were spent."}` :
+    `Practice result: +${award}. Your points balance and weekly pick are unchanged.`}</p>`;
+}
+
+function campusPick() {
+  const { key } = campusWeek();
+  const pick = state.progress.weeks[key];
+  return card(`<div class="cluster between"><h2>Campus Pick</h2>${pill("Free weekly pick")}</div>
+    <p>Complete this week’s activity to unlock one free pick. Each deck has +15, +5, and 0 points. No stakes or retries.</p>
+    ${pick ? `${pickCards("weekly", pick, key)}${pick.pick !== null ? pickResult("weekly", pick) : ""}` :
+      `${pickCards("weekly", { deck: [], pick: null }, key, true)}
+      <p class="pick-locked">Weekly pick locked until you complete the activity above.</p>`}
+    <div>${button(practicePick?.pick != null ? "Try another practice flip" : "Try a practice flip",
+      "practice-start", "", 'aria-controls="practice-pick"')}</div>
+    <div class="stack" id="practice-pick" ${practicePick ? "" : "hidden"}>${practicePick ?
+      `<h3>Practice only</h3><p>This does not earn points or use your weekly pick.</p>${pickCards("practice", practicePick)}
+      ${practicePick.pick !== null ? pickResult("practice", practicePick) : ""}` : ""}</div>`, "pick-panel");
 }
 
 function rewardsScreen() {
@@ -502,16 +563,56 @@ function rewardsScreen() {
     `<div class="stack">${segments([["points", "Earn Points"], ["rewards", "Redeem Rewards"]])}
       ${card(`<div class="cluster between"><h2>${wallet} points available</h2>${pill("Demo catalog")}</div>
       <p>You can redeem each reward once. Product photos are illustrative.</p>`, "community-card")}
+      ${weeklyActivity()}${campusPick()}
       ${catalog.map(({ id, image, alt, title, description, cost }) => {
         const redeemed = state.progress.redeemed.includes(id);
-        const remaining = cost - wallet;
+        const remaining = redeemed ? 0 : Math.max(cost - wallet, 0);
         return `<article class="card reward-card">
           <img src="./assets/img/${image}" width="288" height="454" alt="${esc(alt)}">
           <div class="stack"><div><h2>${esc(title)}</h2><p>${esc(description)}</p></div>
           <div class="cluster">${pill(`${cost} points`)}</div>
-          <div>${redeemed ? pill("Redeemed") : remaining > 0 ? `<small>Need ${remaining} more points</small>` :
-           button("Redeem Reward", `redeem:${id}`, "primary", `aria-label="${esc(`Redeem Reward: ${title}`)}"`)}</div></div></article>`;
+          <label class="reward-progress">${title}: ${remaining} points to go
+          <progress value="${cost - remaining}" max="${cost}"></progress></label>
+          ${redeemed ? `<div>${pill("Redeemed")}</div>` : remaining ? "" :
+           `<div>${button("Redeem Reward", `redeem:${id}`, "primary", `aria-label="${esc(`Redeem Reward: ${title}`)}"`)}</div>`}</div></article>`;
       }).join("")}</div>`;
+}
+
+function laundryClock() {
+  const seconds = state.cycleEnd ? Math.max(0, Math.ceil((state.cycleEnd - Date.now()) / 1000)) : 0;
+  return {
+    seconds,
+    phase: seconds ? "Dryer 2 · Cycle running" : state.cycleEnd ? "Cycle complete" : "No demo cycle started",
+    time: `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`,
+  };
+}
+
+function laundryScreen() {
+  const { seconds, phase, time } = laundryClock();
+  return head("Laundry", "Maple Hall · Sample availability", "resources") + `<div class="stack">
+    ${card(`<h2>Available machines</h2><p>Washers #1, #3, #5 · Dryers #1, #3, #5</p>
+    <p>Washer $1.25 · Dryer $1.00</p>${balance()}`)}
+    ${card(`<h2>My Laundry</h2><p>Try a ${laundrySeconds}-second demo dryer cycle for $1.00 from your shared demo wallet.</p>
+      <p class="laundry-phase" role="status">${phase}</p>
+      <p class="laundry-time" ${seconds ? "" : "hidden"}><span>${time}</span> remaining</p>
+      <div class="cluster">${button(state.cycleEnd && !seconds ? "Restart demo cycle" : "Start demo cycle", "laundry-pay", "primary", seconds ? "disabled" : "")}
+      ${button("Scan Student ID Card", "laundry-scan")}</div>
+      <div>${button(state.laundryAlert ? "Turn Off Done Alert" : "Notify me When Done", "laundry-alert", "chip", `aria-pressed="${state.laundryAlert}"`)}</div>`)}</div>`;
+}
+
+function tickLaundry() {
+  const clock = main.querySelector(".laundry-time");
+  if (!clock) return;
+  const { seconds, phase, time } = laundryClock();
+  const status = main.querySelector(".laundry-phase");
+  if (status.textContent !== phase) status.textContent = phase;
+  const display = clock.firstElementChild;
+  if (display.textContent !== time) display.textContent = time;
+  clock.hidden = !seconds;
+  const start = main.querySelector('[data-action="laundry-pay"]');
+  start.disabled = Boolean(seconds);
+  const label = state.cycleEnd && !seconds ? "Restart demo cycle" : "Start demo cycle";
+  if (start.textContent !== label) start.textContent = label;
 }
 
 function counselingScreen() {
@@ -596,31 +697,64 @@ function reserve(room) {
 }
 
 function campusPayment(service, price) {
-  const label = service === "laundry" ? "Dryer cycle" : "Dining purchase";
+  const laundry = service === "laundry";
+  const previousCycle = state.cycleEnd;
+  if (laundry && laundryClock().seconds) return;
+  const label = laundry ? `${laundrySeconds}-second demo dryer cycle` : "Dining purchase";
   if (state.balance < price) {
     info("Not Enough Demo Funds", "Use Add Funds to increase the sample balance.");
     return;
   }
   confirm("Simulated NFC Payment", `${label}: ${dollars(price)}. No card reader or real money is used.`, "Confirm Demo Payment", () => {
-    if (state.balance < price) return;
+    if (laundry && (state.cycleEnd !== previousCycle || laundryClock().seconds)) {
+      update("The dryer cycle already changed. No second charge was made.");
+      return;
+    }
+    if (state.balance < price) {
+      update("Not enough demo funds.");
+      return;
+    }
     state.balance -= price;
-    if (service === "laundry") state.laundry = true;
-    update(`${label} recorded. Demo balance: ${dollars(state.balance)}.`, `${service}-pay`);
+    if (laundry) state.cycleEnd = Date.now() + laundrySeconds * 1000;
+    update(`${laundry ? "Demo cycle started" : "Dining purchase recorded"}. Demo balance: ${dollars(state.balance)}.`, laundry ? undefined : "dining-pay");
   });
 }
 
-function refreshProgress() {
-  try {
-    const stored = readLocal(KEY);
-    if (stored?.progress) state.progress = progressFor(stored.progress, stored.bookings?.length > 0, stored.rsvps?.length > 0);
-  } catch {
-    // Keep using in-memory progress when stored state is unavailable.
+function recordActivity(id) {
+  if (!state.progress.completed.includes(id)) state.progress.completed.push(id);
+  recordWeeklyActivity(id);
+}
+
+function recordWeeklyActivity(id) {
+  const week = campusWeek();
+  if (id === week.id && !state.progress.weeks[week.key]) {
+    state.progress.weeks[week.key] = { deck: shufflePick(), pick: null };
   }
 }
 
-function recordActivity(id) {
-  refreshProgress();
-  if (!state.progress.completed.includes(id)) state.progress.completed.push(id);
+function revealPick(mode, value) {
+  const [key, rawIndex] = value.split("/");
+  if (activeRoute !== "rewards" || !["0", "1", "2"].includes(rawIndex)) return;
+  const index = Number(rawIndex);
+  const weekly = mode === "weekly";
+  if (weekly && key !== campusWeek().key) {
+    render();
+    return;
+  }
+  const record = weekly ? state.progress.weeks[key] : practicePick;
+  if (!record || record.pick !== null) return;
+  record.pick = index;
+  // The chosen index is also the award record. Persist it as one write before
+  // revealing the face; the balance is always derived from the same record.
+  if (weekly && !save()) {
+    record.pick = null;
+    announce("Couldn’t save your weekly pick. No points were added.");
+    return;
+  }
+  render();
+  main.querySelector(`#${mode}-result`)?.focus({ preventScroll: true });
+  main.querySelector(`[data-action="pick-${mode}:${value}"]`)?.classList.add("pick-flip");
+  announce(weekly ? `Campus Pick: ${record.deck[index]} points.` : `Practice flip: ${record.deck[index]} points. Balance unchanged.`);
 }
 
 function action(command) {
@@ -646,7 +780,6 @@ function action(command) {
       break;
     }
     case "claim": {
-      refreshProgress();
       const activity = activities.find(({ id }) => id === arg);
       if (!activity || state.progress.claimed.includes(arg) || !taskComplete(state.progress, arg)) {
         update("That activity isn’t available to claim.");
@@ -657,23 +790,29 @@ function action(command) {
       break;
     }
     case "redeem": {
-      refreshProgress();
       const reward = catalog.find(({ id }) => id === arg);
       if (!reward || state.progress.redeemed.includes(arg) || points(state.progress) < reward.cost) {
         update("This reward is already redeemed or you need more points.");
         break;
       }
       confirm(`Redeem ${reward.title}?`, `Spend ${reward.cost} demo points. You won't receive a real item.`, "Confirm Redemption", () => {
-        refreshProgress();
         if (state.progress.redeemed.includes(arg) || points(state.progress) < reward.cost) {
           update("This reward is no longer available to redeem.");
           return;
         }
         state.progress.redeemed.push(arg);
+        state.progress.redemptionCosts[arg] = reward.cost;
         update(`Redeemed ${reward.title}. ${points(state.progress)} points remaining.`);
       });
       break;
     }
+    case "practice-start":
+      practicePick = { deck: shufflePick(), pick: null };
+      render();
+      main.querySelector("#practice-pick button")?.focus();
+      break;
+    case "pick-weekly": revealPick("weekly", arg); break;
+    case "pick-practice": revealPick("practice", arg); break;
     case "complete":
       if (!["career", "map"].includes(arg)) break;
       recordActivity(arg);
@@ -681,7 +820,6 @@ function action(command) {
       break;
     case "like": {
       if (!discussions.some(({ id }) => id === arg)) break;
-      refreshProgress();
       const liked = state.progress.likes.includes(arg);
       state.progress.likes = liked ? state.progress.likes.filter((id) => id !== arg) : [...state.progress.likes, arg];
       update(liked ? "Like removed." : "Discussion liked. Visit Campus Points to claim the task.", command);
@@ -690,7 +828,6 @@ function action(command) {
     case "remove-reply": {
       const [id, index] = arg.split("/");
       if (!discussions.some((thread) => thread.id === id)) break;
-      refreshProgress();
       const replies = state.progress.replies[id] || [];
       state.progress.replies[id] = replies.filter((_, position) => position !== Number(index));
       update("Your reply was removed.");
@@ -698,7 +835,6 @@ function action(command) {
     }
     case "explore":
       if (!degrees.some(({ id }) => id === arg)) break;
-      refreshProgress();
       if (!state.progress.explored.includes(arg)) state.progress.explored.push(arg);
       update("Program marked as explored. Visit Campus Points to claim the task.");
       break;
@@ -762,14 +898,8 @@ function action(command) {
       break;
     case "laundry-pay": campusPayment("laundry", 100); break;
     case "dining-pay": campusPayment("dining", 500); break;
-    case "laundry-track":
-      state.laundry = !state.laundry;
-      if (!state.laundry) state.laundryAlert = false;
-      update(state.laundry ? "Dryer 2 added to My Laundry." : "Dryer 2 removed.", command);
-      break;
     case "laundry-alert":
       state.laundryAlert = !state.laundryAlert;
-      if (state.laundryAlert) state.laundry = true;
       update(state.laundryAlert ? "Done alert saved in this demo. No device notification will be sent." : "Done alert turned off.", command);
       break;
     case "parking-scan": case "parking-nfc":
@@ -809,6 +939,7 @@ function action(command) {
     case "reset":
       confirm("Reset Demo?", "Clear this browser’s sample bookings, RSVPs, appointments, community progress, rewards, balance changes, and preferences.", "Reset Demo", () => {
         state = defaults();
+        practicePick = undefined;
         mapQuery = libraryQuery = "";
         eventFilter = "all";
         update("Demo reset.", command);
@@ -829,7 +960,9 @@ document.addEventListener("click", (event) => {
   }
   const control = event.target.closest("button[data-action]");
   if (control) {
-    action(control.dataset.action);
+    withLatestState(() => {
+      if (control.isConnected && !control.disabled) action(control.dataset.action);
+    });
     return;
   }
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -875,7 +1008,13 @@ document.addEventListener("submit", (event) => {
   if (!form.matches("form[data-form]")) return;
   event.preventDefault();
   const data = new FormData(form);
-  if (form.dataset.form === "dialog") confirmAction?.(data);
+  withLatestState(() => {
+    if (form.isConnected) handleSubmit(form, data);
+  });
+});
+
+function handleSubmit(form, data) {
+  if (form.dataset.form === "dialog" && modal.open) confirmAction?.(data);
   if (form.dataset.form === "verify" && data.get("code") === "123456") {
     go("home");
     announce("Demo verification complete. Welcome back!");
@@ -894,11 +1033,11 @@ document.addEventListener("submit", (event) => {
       announce("Write a reply before posting.");
       return;
     }
-    refreshProgress();
     state.progress.replies[id] = [...(state.progress.replies[id] || []), reply].slice(-20);
+    recordWeeklyActivity("reply");
     update("Reply posted locally. Visit Campus Points to claim the task.");
   }
-});
+}
 
 document.addEventListener("input", (event) => {
   if (event.target.dataset.input === "library") {
@@ -923,8 +1062,20 @@ function syncLocation() {
 }
 window.addEventListener("popstate", syncLocation);
 window.addEventListener("hashchange", syncLocation);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && renderedDay !== dateLabel(0, true) && activeRoute === "home") render();
+function refreshClock() {
+  if (document.hidden) return;
+  tickLaundry();
+  if (modal.open) return;
+  if ((activeRoute === "home" && renderedDay !== dateLabel(0, true)) ||
+    (["points", "rewards"].includes(activeRoute) && renderedWeek !== campusWeek().key)) render();
+}
+window.setInterval(refreshClock, 250);
+document.addEventListener("visibilitychange", refreshClock);
+window.addEventListener("pageshow", refreshClock);
+window.addEventListener("storage", (event) => {
+  if (event.key !== KEY && event.key !== null) return;
+  if (!memoryOnly) state = load();
+  if (!modal.open && ["home", "points", "rewards", "dining", "laundry"].includes(activeRoute)) render();
 });
 
 // Chrome's Desktop site mode can ignore the viewport tag on a phone. Keep its

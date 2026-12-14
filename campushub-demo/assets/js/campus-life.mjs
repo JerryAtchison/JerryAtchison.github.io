@@ -63,13 +63,39 @@ export const activities = [
 ];
 
 export const catalog = [
-  { id: "coffee", title: "Campus Café Drink", cost: 20, image: "reward-coffee.webp",
+  { id: "coffee", title: "Campus Café Drink", cost: 50, image: "reward-coffee.webp",
     alt: "Takeaway cup with a green sleeve", description: "A sample voucher for a drink at the student café." },
-  { id: "notebook", title: "Campus Notebook", cost: 35, image: "reward-notebook.webp",
+  { id: "notebook", title: "Campus Notebook", cost: 125, image: "reward-notebook.webp",
     alt: "Green spiral notebook with a pencil", description: "A compact notebook for lecture notes or study plans." },
-  { id: "tote", title: "Canvas Book Tote", cost: 55, image: "reward-tote.webp",
+  { id: "tote", title: "Canvas Book Tote", cost: 250, image: "reward-tote.webp",
     alt: "Natural canvas tote with green handles", description: "A roomy campus tote for books and everyday gear." },
 ];
+
+const oldPrices = { coffee: 20, notebook: 35, tote: 55 };
+const monday = Date.UTC(2026, 11, 14);
+const weekMs = 7 * 86400000;
+export const weeklyBonus = 15;
+export const pickAwards = [15, 5, 0];
+export const weekRule = "The weekly activity and Campus Pick both reset Monday at 00:00 UTC.";
+const rotations = [
+  { id: "room", title: "Book a study room", to: "rooms" },
+  { id: "event", title: "RSVP to a campus event", to: "events" },
+  { id: "reply", title: "Post a discussion reply", to: "community" },
+];
+
+export function campusWeek(now = Date.now()) {
+  const index = Math.floor((now - monday) / weekMs);
+  return { ...rotations[(index % rotations.length + rotations.length) % rotations.length], key: String(index) };
+}
+
+export function shufflePick() {
+  const deck = [...pickAwards];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
 
 export function readProgress(value) {
   const known = (list, ids) => Array.isArray(list) ? [...new Set(list.filter((id) => ids.includes(id)))] : [];
@@ -86,6 +112,18 @@ export function readProgress(value) {
         .map((reply) => reply.trim().slice(0, 300)).filter(Boolean).slice(-20);
     }
   }
+  const redeemed = known(value?.redeemed, catalog.map(({ id }) => id));
+  const redemptionCosts = Object.fromEntries(redeemed.map((id) => {
+    const { cost } = catalog.find((reward) => reward.id === id);
+    return [id, value?.redemptionCosts?.[id] === cost ? cost : oldPrices[id]];
+  }));
+  const weeks = {};
+  for (const [key, record] of Object.entries(value?.weeks || {})) {
+    const deck = record?.deck;
+    if (!/^-?\d+$/.test(key) || !Array.isArray(deck) || deck.length !== 3 ||
+      !pickAwards.every((award) => deck.includes(award))) continue;
+    weeks[key] = { deck, pick: [0, 1, 2].includes(record.pick) ? record.pick : null };
+  }
   return {
     days: dateKeys,
     likes: known(value?.likes, threadIds),
@@ -93,18 +131,19 @@ export function readProgress(value) {
     explored: known(value?.explored, degrees.map(({ id }) => id)),
     completed: known(value?.completed, ["event", "room", "career", "map", "library"]),
     claimed,
-    redeemed: known(value?.redeemed, catalog.map(({ id }) => id)),
+    redeemed, redemptionCosts, weeks,
   };
 }
 
 export function earnedPoints(progress) {
   return Math.max(0, progress.days.length - 1) * 10 +
-    activities.filter(({ id }) => progress.claimed.includes(id)).reduce((sum, activity) => sum + activity.points, 0);
+    activities.filter(({ id }) => progress.claimed.includes(id)).reduce((sum, activity) => sum + activity.points, 0) +
+    Object.values(progress.weeks).reduce((sum, { deck, pick }) => sum + weeklyBonus + (deck[pick] ?? 0), 0);
 }
 
 export function points(progress) {
   return Math.max(0, earnedPoints(progress) -
-    catalog.filter(({ id }) => progress.redeemed.includes(id)).reduce((sum, reward) => sum + reward.cost, 0));
+    progress.redeemed.reduce((sum, id) => sum + progress.redemptionCosts[id], 0));
 }
 
 export function taskComplete(progress, id) {
