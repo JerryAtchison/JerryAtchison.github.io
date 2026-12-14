@@ -153,6 +153,8 @@ a.project-preview-link:focus-visible{outline:2px solid var(--accent);outline-off
 .selected-work-links .text-link{margin-top:0}
 
 .split{display:grid;grid-template-columns:.9fr 1.1fr;gap:2rem;align-items:start}
+.skill-group + .skill-group{margin-top:1.2rem}
+.skill-group h3{margin:0 0 .55rem;font-size:1rem}
 .skill-list{display:flex;flex-wrap:wrap;gap:.65rem}
 .skill{padding:.55rem .75rem;border-radius:10px;background:var(--surface2);border:1px solid var(--line);color:#dce7f4;font-weight:720}
 .experience-layout{max-width:52rem}
