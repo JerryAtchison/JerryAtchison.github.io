@@ -153,10 +153,13 @@ a.project-preview-link:focus-visible{outline:2px solid var(--accent);outline-off
 .selected-work-links .text-link{margin-top:0}
 
 .split{display:grid;grid-template-columns:.9fr 1.1fr;gap:2rem;align-items:start}
-.skill-group + .skill-group{margin-top:1.2rem}
-.skill-group h3{margin:0 0 .55rem;font-size:1rem}
-.skill-list{display:flex;flex-wrap:wrap;gap:.65rem}
-.skill{padding:.55rem .75rem;border-radius:10px;background:var(--surface2);border:1px solid var(--line);color:#dce7f4;font-weight:720}
+.section-head.skills-intro{flex-direction:column;align-items:flex-start;gap:.6rem}
+/* Fit two groups per row, falling back to one if either would be too narrow. */
+.skills-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(9rem,40%)),1fr));gap:1.35rem clamp(.85rem,3vw,2rem)}
+.skill-group{min-width:0;padding-top:.85rem;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.skill-group h3{margin:0 0 .55rem;font-size:1rem;line-height:1.3}
+.skill-list{display:grid;gap:.5rem;margin:0;padding-inline-start:1rem;color:#dce7f4;font-size:.95rem;line-height:1.45}
+.skill::marker{color:var(--accent)}
 .experience-layout{max-width:52rem}
 .timeline{display:grid;gap:1.35rem}
 .timeline-item{border-left:2px solid var(--accent);padding-left:1.1rem}
