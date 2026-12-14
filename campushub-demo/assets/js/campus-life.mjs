@@ -50,23 +50,35 @@ export const hrTopics = {
   contact: ["Contact Campus HR", "This demo won’t send email or make a call. At a real institution, use the HR contact listed in its official directory."],
 };
 
-export const rewards = [
-  { id: "like", title: "Like a discussion", detail: "Give any Owl Nest post a like.", points: 5, to: "owl-nest" },
-  { id: "reply", title: "Join the conversation", detail: "Post a reply to any discussion.", points: 15, to: "owl-nest" },
+export const activities = [
+  { id: "welcome", title: "Check in for the first time", detail: "Claim a one-time welcome bonus.", points: 10, to: "points" },
+  { id: "like", title: "Like a discussion", detail: "Give any Campus Community post a like.", points: 5, to: "community" },
+  { id: "reply", title: "Join the conversation", detail: "Post a reply to any discussion.", points: 15, to: "community" },
   { id: "degree", title: "Explore a degree", detail: "Open a program in Degree Explorer and mark it as explored.", points: 20, to: "degrees" },
+  { id: "event", title: "RSVP to a campus event", detail: "Save a sample RSVP for any event.", points: 10, to: "events" },
+  { id: "room", title: "Book a study room", detail: "Confirm your first sample room reservation.", points: 15, to: "rooms" },
+  { id: "career", title: "Review a career checklist", detail: "Read the résumé and portfolio checklist and mark it reviewed.", points: 15, to: "career/resume" },
+  { id: "map", title: "Discover a campus location", detail: "Open a campus map location and mark it explored.", points: 10, to: "map" },
+  { id: "library", title: "Find a library book", detail: "Open a book in the library catalog.", points: 10, to: "library/search" },
 ];
 
-export const DAILY_POINTS = 10;
-
-export function localDay(date = new Date()) {
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part, i) => String(part).padStart(i ? 2 : 4, "0")).join("-");
-}
+export const catalog = [
+  { id: "coffee", title: "Campus Café Drink", cost: 20, image: "reward-coffee.webp",
+    alt: "Takeaway cup with a green sleeve", description: "A sample voucher for a drink at the student café." },
+  { id: "notebook", title: "Campus Notebook", cost: 35, image: "reward-notebook.webp",
+    alt: "Green spiral notebook with a pencil", description: "A compact notebook for lecture notes or study plans." },
+  { id: "tote", title: "Canvas Book Tote", cost: 55, image: "reward-tote.webp",
+    alt: "Natural canvas tote with green handles", description: "A roomy campus tote for books and everyday gear." },
+];
 
 export function readProgress(value) {
   const known = (list, ids) => Array.isArray(list) ? [...new Set(list.filter((id) => ids.includes(id)))] : [];
   const threadIds = discussions.map(({ id }) => id);
   const dateKeys = Array.isArray(value?.days) ? [...new Set(value.days.filter((day) => typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day)))] : [];
+  const claimed = known(value?.claimed, activities.map(({ id }) => id));
+  // Keep the balance users already earned, but the old daily check-in can no
+  // longer earn additional points or be reclaimed as a new welcome bonus.
+  if (dateKeys.length && !claimed.includes("welcome")) claimed.push("welcome");
   const replies = {};
   for (const id of threadIds) {
     if (Array.isArray(value?.replies?.[id])) {
@@ -79,18 +91,26 @@ export function readProgress(value) {
     likes: known(value?.likes, threadIds),
     replies,
     explored: known(value?.explored, degrees.map(({ id }) => id)),
-    claimed: known(value?.claimed, rewards.map(({ id }) => id)),
+    completed: known(value?.completed, ["event", "room", "career", "map", "library"]),
+    claimed,
+    redeemed: known(value?.redeemed, catalog.map(({ id }) => id)),
   };
 }
 
+export function earnedPoints(progress) {
+  return Math.max(0, progress.days.length - 1) * 10 +
+    activities.filter(({ id }) => progress.claimed.includes(id)).reduce((sum, activity) => sum + activity.points, 0);
+}
+
 export function points(progress) {
-  return progress.days.length * DAILY_POINTS +
-    rewards.filter(({ id }) => progress.claimed.includes(id)).reduce((sum, reward) => sum + reward.points, 0);
+  return Math.max(0, earnedPoints(progress) -
+    catalog.filter(({ id }) => progress.redeemed.includes(id)).reduce((sum, reward) => sum + reward.cost, 0));
 }
 
 export function taskComplete(progress, id) {
+  if (id === "welcome") return true;
   if (id === "like") return progress.likes.length > 0;
   if (id === "reply") return Object.values(progress.replies).some((list) => list.length > 0);
   if (id === "degree") return progress.explored.length > 0;
-  return false;
+  return progress.completed.includes(id);
 }
