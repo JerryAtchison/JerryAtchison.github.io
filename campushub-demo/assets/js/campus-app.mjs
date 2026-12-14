@@ -1,0 +1,610 @@
+import {
+  announcements, courses, events, faq, icons, languages, libraryBooks,
+  locations, resources, rooms, settings, shortcuts, threads,
+} from "./wireframe-data.mjs";
+
+const KEY = "campushub_mobile_demo_v1";
+const LEGACY_KEY = "campushub_recruiter_demo_v3";
+const defaults = () => ({
+  bookings: [], rsvps: [], balance: 5215, unlocked: false, laundry: false, laundryAlert: false,
+  extraCard: false, language: "en", preferences: { push: true, "notice-announcements": true, "notice-messages": true },
+});
+const assignedSlots = rooms.flatMap(([room, , slots]) => slots.map(([id, time, taken]) => ({ room, id, time, taken })));
+const readLocal = (key) => JSON.parse(localStorage.getItem(key) || "null");
+function load() {
+  try {
+    const saved = readLocal(KEY) || readLocal(LEGACY_KEY);
+    if (!saved || typeof saved !== "object") return defaults();
+    const bookings = (Array.isArray(saved.bookings) ? saved.bookings : []).flatMap((record) => {
+      const slot = assignedSlots.find(({ id, taken }) => !taken && id === (record?.id || record?.slotId));
+      return slot ? [{ id: slot.id, purpose: String(record.purpose || "Group Study Session").slice(0, 60) }] : [];
+    });
+    const rsvps = Array.isArray(saved.rsvps) ? events.filter(([id]) => saved.rsvps.includes(id)).map(([id]) => id) : [];
+    return {
+      ...defaults(), bookings: [...new Map(bookings.map((row) => [row.id, row])).values()], rsvps,
+      balance: Number.isSafeInteger(saved.balance) && saved.balance >= 0 ? saved.balance : defaults().balance,
+      ...Object.fromEntries(["unlocked", "laundry", "laundryAlert", "extraCard"].map((key) => [key, saved[key] === true])),
+      language: Object.hasOwn(languages, saved.language) ? saved.language : "en",
+      preferences: { ...defaults().preferences, ...saved.preferences },
+    };
+  } catch {
+    return defaults();
+  }
+}
+
+let state = load();
+const main = document.querySelector("#screen");
+const nav = document.querySelector("#app-tabs");
+const modal = document.querySelector("#app-dialog");
+const modalContent = document.querySelector("#dialog-content");
+const toast = document.querySelector("#status");
+let toastTimer;
+let confirmAction;
+let activeRoute = "home";
+let eventFilter = "all";
+let mapQuery = "";
+let libraryQuery = "";
+
+const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[char]);
+const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.info}</svg>`;
+const link = (to, label, style = "") => `<a class="button ${style}" href="#${to}">${esc(label)}</a>`;
+const button = (label, action, style = "", extra = "") => `<button type="button" class="button ${style}"
+  data-action="${esc(action)}" ${extra}>${esc(label)}</button>`;
+const submit = (label) => `<button type="submit" class="button primary">${esc(label)}</button>`;
+const card = (markup, extra = "") => `<div class="card stack ${extra}">${markup}</div>`;
+const pill = (text, busy = false) => `<span class="pill${busy ? " busy" : ""}">${esc(text)}</span>`;
+const head = (title, intro = "", back = "") => `<div class="screen-head">
+  ${back ? `<a class="back" href="#${back}"><span aria-hidden="true">←</span> Back</a>` : ""}
+  <h1 tabindex="-1">${esc(title)}</h1>${intro ? `<p>${esc(intro)}</p>` : ""}</div>`;
+const grid = (items) => `<div class="tile-grid">${items.map(([to, label, glyph, hint], i) => `
+  <a class="tile tone-${i % 5}" href="#${to}">${icon(glyph)}<strong>${esc(label)}</strong>
+  ${hint ? `<small>${esc(hint)}</small>` : ""}</a>`).join("")}</div>`;
+const row = (label, hint, glyph, { to, action } = {}) => {
+  const inside = `${icon(glyph)}<span><strong>${esc(label)}</strong>${hint ? `<small>${esc(hint)}</small>` : ""}</span>
+    <span class="chevron" aria-hidden="true">${icon("chevron")}</span>`;
+  return to ? `<a class="row" href="#${to}">${inside}</a>` :
+    `<button type="button" class="row" data-action="${esc(action)}">${inside}</button>`;
+};
+const rows = (items) => items.map(([to, label, glyph, hint]) => row(label, hint, glyph, { to })).join("");
+const segments = (options) => `<nav class="segmented" aria-label="Screen sections">${options.map(([to, label]) =>
+  `<a href="#${to}"${activeRoute === to ? ' aria-current="true"' : ""}>${esc(label)}</a>`).join("")}</nav>`;
+const empty = (text) => `<p class="empty">${esc(text)}</p>`;
+const dollars = (cents) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
+const balance = () => `<div class="cluster between"><span>Campus balance: <strong>${dollars(state.balance)}</strong></span>${button("Add Funds", "add-funds")}</div>`;
+const textField = (label, value, type = "text") => `<label class="field">${esc(label)}
+  <input type="${type}" value="${esc(value)}" readonly></label>`;
+const choice = (label, key) => button(label, `pref:${key}`, "chip", `aria-pressed="${state.preferences[key] === true}"`);
+
+function announce(message) {
+  toast.textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.textContent = ""; }, 4200);
+}
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // The demo can still be used with in-memory state when storage is disabled.
+  }
+}
+
+function dialog(title, markup, callback) {
+  document.querySelector("#dialog-title").textContent = title;
+  modalContent.innerHTML = markup;
+  confirmAction = callback;
+  if (!modal.open) modal.showModal();
+  else (modalContent.querySelector("input, button, a") || modal.querySelector(".dialog-close")).focus();
+}
+
+function info(title, text, to, label) {
+  dialog(title, `<div class="stack"><p>${esc(text)}</p>${to ? `<div>${link(to, label, "primary")}</div>` : ""}</div>`);
+}
+
+function confirm(title, text, label, callback) {
+  dialog(title, `<form class="stack" data-form="dialog"><p>${esc(text)}</p>
+    <div class="cluster">${submit(label)}${button("Cancel", "close-dialog")}</div></form>`, callback);
+}
+
+function tabGroup(route) {
+  if (["messages", "groups", "announcements"].includes(route)) return "messages";
+  const top = route.split("/")[0];
+  if (["resources", "housing", "laundry", "dining", "library", "rooms", "parking", "recreation", "support"].includes(top)) return "resources";
+  if (["settings", "accessibility", "language", "notifications", "payments", "help", "about"].includes(top)) return "settings";
+  return "home";
+}
+
+function render(focus = false) {
+  activeRoute = location.hash.slice(1) || "home";
+  const screen = Object.hasOwn(screens, activeRoute) ? screens[activeRoute] : screens.home;
+  if (!Object.hasOwn(screens, activeRoute)) activeRoute = "home";
+  main.innerHTML = screen();
+  const activeTab = tabGroup(activeRoute);
+  nav.hidden = /^(signin|mfa|verify|register)/.test(activeRoute);
+  nav.innerHTML = [["home", "home"], ["messages", "message"], ["resources", "campus"], ["settings", "settings"]]
+    .map(([to, glyph], i) => `<a href="#${to}" lang="${state.language}"${activeTab === to ? ' aria-current="page"' : ""}>
+    ${icon(glyph)}<span>${esc(languages[state.language][i + 1])}</span></a>`).join("");
+  document.documentElement.classList.toggle("large-text", !!state.preferences.large);
+  document.documentElement.classList.toggle("contrast", !!state.preferences.contrast);
+  document.documentElement.classList.toggle("color-friendly", !!state.preferences.colors);
+  document.documentElement.classList.toggle("reduce-motion", !!state.preferences.motion);
+  if (focus) {
+    window.scrollTo(0, 0);
+    main.querySelector("h1")?.focus({ preventScroll: true });
+  }
+}
+
+function update(message, returnAction) {
+  if (modal.open) modal.close();
+  save();
+  render();
+  const control = [...main.querySelectorAll("[data-action]")].find((item) => item.dataset.action === returnAction);
+  (control || main.querySelector("h1"))?.focus({ preventScroll: true });
+  announce(message);
+}
+
+const screens = {
+  home: () => `<div class="hero"><p class="eyebrow">Thursday, May 14</p>
+    <h1 tabindex="-1">Good Morning, Mya!</h1><p>Your campus, connected.</p></div>
+    <section class="stack space-top" aria-labelledby="quick-title"><h2 id="quick-title">Quick Access</h2>${grid(shortcuts)}</section>
+    <section class="stack space-top" aria-labelledby="today-title"><h2 id="today-title">On your campus</h2>
+    ${row("Reserve a Study Room", "Check availability at the library", "desk", { to: "rooms" })}
+    ${row("Campus Events", "Find something to do this week", "calendar", { to: "events" })}</section>`,
+
+  courses: () => head("Courses", "My Courses · Spring 2026", "home") + `<div class="stack">${courses.map(([code, title, time, room, professor]) =>
+    card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(code)}</div><p>${esc(time)} · Room ${esc(room)}</p><p>${esc(professor)}</p>`)).join("")}
+    <div>${button("Upcoming Courses", "upcoming")}</div></div>`,
+
+  grades: () => head("Grades", "Sample academic record · Spring 2026", "home") + `<div class="stack">${courses.map(([code, title, , , , grade]) =>
+    card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(grade)}</div><p>${esc(code)} · Last updated in May</p>`)).join("")}
+    <div>${button("View Academic History", "history")}</div></div>`,
+
+  messages: () => messagesScreen("inbox"),
+  groups: () => messagesScreen("groups"),
+  announcements: () => messagesScreen("announcements"),
+  resources: () => head("Campus Resources", "Services and spaces for student life.", "home") +
+    `<div class="stack">${grid(resources)}
+    ${row("Student Support", "Advising, tutoring, counseling & financial aid", "help", { to: "support" })}</div>`,
+
+  housing: () => head("Housing", "University Commons · Room 105A", "resources") + `<div class="stack">
+    ${card(`<h2>My Apartment</h2>${row("Call Housing Office", "Sample contact", "help", { action: "housing-call" })}`)}
+    ${card(`<div class="cluster between"><h2>Door Access</h2>${pill(state.unlocked ? "Door is unlocked" : "Door is locked")}</div>
+      <p>Bluetooth connected · Simulated device</p><p>Last unlocked: ${state.unlocked ? "Just now in this demo" : "Today, 8:40 AM (sample)"}</p>
+      <div>${button(state.unlocked ? "Lock Door" : "Tap to Unlock", "door", "primary")}</div>`)}
+    </div>`,
+
+  library: () => head("Library", "Today’s hours: 8:00 AM to 10:00 PM", "resources") + `<div class="stack">
+    ${card(`<h2>Library Checkout</h2><p>Try presenting a sample library pass at the help desk.</p>
+      <div>${button("Tap to Use NFC", "library-nfc", "primary")}</div>`)}
+    ${rows([
+      ["library/search", "Search Library", "book", "Find physical books and available copies"],
+      ["library/online", "Online Library", "globe", "Browse sample digital resources"],
+      ["library/checked", "My Checked Out Items", "book", "Review due dates and renew a sample book"],
+      ["support/library", "Library Help", "help", "Get help from a librarian"],
+    ])}</div>`,
+
+  "library/search": () => head("Search Library", "Search the demo catalog.", "library") + `<div class="stack">
+    <label class="field">Search books<input type="search" data-input="library" value="${esc(libraryQuery)}"></label>
+    <div class="stack" id="book-results">${books()}</div></div>`,
+  "library/online": () => head("Online Library", "Sample digital collections.", "library") + `<div class="stack">
+    ${["Articles and databases", "eBooks", "Research guides"].map((name, i) => row(name, "See what’s in this collection", "book", { action: `collection:${i}` })).join("")}</div>`,
+  "library/checked": () => head("My Checked Out Items", "Sample library account.", "library") +
+    card(`<h2>The Pragmatic Programmer</h2><p>Due ${state.preferences.renewed ? "June 10 · Renewed" : "May 27"}</p><div>
+    ${button(state.preferences.renewed ? "Renewed" : "Renew Book", "renew", "", state.preferences.renewed ? "disabled" : "")}</div>`),
+  "support/library": () => head("Library Help", "Ask about research, borrowing, or library access.", "library") +
+    card(`<h2>Library Help Desk</h2><p>Sample hours: Monday to Friday, 9 AM to 5 PM.</p><div>${button("Contact the Library", "support:library")}</div>`),
+
+  rooms: () => roomsScreen(false),
+  "rooms/mine": () => roomsScreen(true),
+
+  laundry: () => head("Laundry", "Maple Hall · Sample availability", "resources") + `<div class="stack">
+    ${card(`<h2>Available machines</h2><p>Washers #1, #3, #5 · Dryers #1, #3, #5</p>
+      <p>Washer $1.25 · Dryer $1.00</p>${balance()}`)}
+    ${card(`<h2>Start a cycle</h2><div class="cluster">${button("Scan Student ID Card", "laundry-scan")}${button("Tap to Pay with NFC", "laundry-pay", "primary")}</div>`)}
+    ${card(`<h2>My Laundry</h2><p>${state.laundry ? "Dryer 2 · 75% complete · 12 min left (sample)" : "No machines tracked yet."}</p>
+      <div class="cluster">${button(state.laundry ? "Remove Machine" : "Add Machine to My Laundry", "laundry-track")}
+      ${button(state.laundryAlert ? "Turn Off Done Alert" : "Notify me When Done", "laundry-alert", "chip", `aria-pressed="${state.laundryAlert}"`)}</div>`)}
+    </div>`,
+
+  dining: () => head("Dining Hall", "Today’s hours: 7:00 AM to 9:00 PM", "resources") + `<div class="stack">
+    ${card(`<h2>Campus dining</h2><p>See sample meals and practice checking in at the counter.</p>
+      <div>${link("dining/menu", "View Menu", "primary")}</div>`)}
+    ${card(`<h2>Student Pass</h2>${balance()}<div class="cluster">
+      ${button("Scan Student ID Card", "dining-scan")}${button("Tap to Pay with NFC", "dining-pay")}</div>`)}
+    </div>`,
+  "dining/menu": () => head("Dining Menu", "Sample Thursday menu", "dining") + `<div class="stack">${[
+    ["Campus Bowl", "Rice, roasted vegetables, and lemon dressing · $5.00"], ["Grilled Chicken Sandwich", "With fruit or a side salad · $6.75"],
+    ["Garden Wrap", "Hummus, greens, and cucumber · $5.50"],
+  ].map(([label, hint]) => card(`<h2>${esc(label)}</h2><p>${esc(hint)}</p>`)).join("")}</div>`,
+
+  recreation: () => head("Games & Recreation", "Student Center · Sample occupancy, not live sensor data", "resources") +
+    `<div class="stack">${["Pool Table 1", "Pool Table 2", "Ping Pong Table 1", "Ping Pong Table 2", "Foosball Table", "Air Hockey Table 1", "Air Hockey Table 2"]
+      .map((label, i) => card(`<div class="cluster between"><h2>${esc(label)}</h2>${pill(i % 3 === 1 ? "In use" : "Open", i % 3 === 1)}</div>`)).join("")}</div>`,
+
+  parking: () => head("Parking Access", "Student Semester Pass · Expires May 18, 2027 (sample)", "resources") +
+    `<div class="stack">${card(`<h2>Linked Vehicle</h2><p>Black 2021 Tesla Model 3 · Sample vehicle</p>`)}
+    ${card(`<h2>Parking Pass</h2><div class="cluster">${button("Scan at the Gate", "parking-scan")}
+    ${button("Tap to Use NFC", "parking-nfc", "primary")}</div>`)}
+    ${row("Parking History", "Review sample garage activity", "car", { action: "parking-history" })}</div>`,
+
+  support: () => head("Student Support", "Find campus services and sample contact information.", "resources") +
+    `<div class="stack">${["Advising", "Tutoring", "Counseling", "Financial Aid"].map((label, i) =>
+      row(label, "View service details", "help", { action: `student-support:${i}` })).join("")}
+      ${row("Help & Support", "CampusHub support and FAQs", "help", { to: "help" })}</div>`,
+
+  map: () => head("Campus Map", "Explore a sample map of campus.", "home") + `<div class="stack">
+    <label class="field">Search campus<input type="search" data-input="map" value="${esc(mapQuery)}" placeholder="Search…"></label>
+    <div class="map" aria-label="Illustrated campus locations">${locations.map(([to, label]) =>
+      `<a href="#map/${to}">${esc(label)}</a>`).join("")}<small>You are here · Main quad</small></div>
+    <h2>Featured Locations</h2><div class="stack" id="map-results">${mapResults()}</div></div>`,
+  ...Object.fromEntries(locations.map(([to, label, hint]) => [`map/${to}`, () => head(label, hint, "map") +
+    card(`<h2>From the Main Quad</h2><p>Follow the ${esc(hint.split(" · ").at(-1).toLowerCase())}. Directions are illustrative.</p>
+    <div>${link(to === "building" ? "support" : to, to === "building" ? "Open Student Support" : `Open ${label}`)}</div>`)])),
+
+  events: () => head("Campus Events", "Explore upcoming events and save a sample RSVP.", "home") +
+    `<div class="stack"><label class="field">Filter events<select data-input="events">${["all", "Career", "Sports & Rec", "Workshops"].map((filter) =>
+      `<option value="${esc(filter)}"${eventFilter === filter ? " selected" : ""}>${esc(filter === "all" ? "All Events" : filter)}</option>`).join("")}</select></label>
+      <div class="stack" id="event-results">${eventCards()}</div></div>`,
+
+  settings: () => head("Settings") + `<div class="stack">${card(`<h2>Mingling Mya</h2><p>Demo student account</p>`)}
+    ${rows(settings)}<div class="cluster">${button("Logout", "logout")}${button("Reset Demo", "reset")}</div></div>`,
+
+  accessibility: () => head("Accessibility", "Personalize how the practice app looks and behaves.", "settings") +
+    `<div class="stack">${[
+      ["Text Size", "large", "Toggle larger app text."],
+      ["High Contrast Mode", "contrast", "Increase contrast for text and borders."],
+      ["Screen Reader Support", "reader", "Use your device’s screen reader; this adds navigation announcements."],
+      ["Reduce Motion", "motion", "Disable app animations and transitions."],
+      ["Color Blind Friendly", "colors", "Use an alternate palette. Labels always identify status."],
+    ].map(([label, key, description]) => card(`<h2>${esc(label)}</h2><p>${esc(description)}</p><div>${choice(label, key)}</div>`)).join("")}</div>`,
+
+  language: () => head("Language", "Preview translated navigation tabs. Sample content stays in English.", "settings") +
+    `<div class="stack">${Object.entries(languages).map(([key, [label]]) =>
+      button(label, `language:${key}`, "chip", `lang="${key}" aria-pressed="${state.language === key}"`)).join("")}</div>`,
+
+  notifications: () => noticeSettings(false),
+  "notifications/email": () => noticeSettings(true),
+  payments: () => head("Payment Methods", "Sample cards only. No real payment details are accepted.", "settings") + `<div class="stack">
+    ${card(`<h2>Saved Payment Methods</h2><p>Visa •••• 5128 · Expires 5/27</p><p>Mastercard •••• 1234 · Expires 6/28</p>
+      ${state.extraCard ? "<p>Demo card •••• 0042</p>" : ""}<div>${button(state.extraCard ? "Remove Demo Card" : "Add New Card", "add-card", "primary")}</div>`)}
+    ${card(balance())}</div>`,
+
+  help: () => head("Help & Support", "Practice with sample support options.", "settings") + `<div class="stack">
+    ${card(`<h2>CampusHub Assistant</h2><p>Ask a campus question or pick an example. Answers are scripted and stay on this page.</p>
+      <form class="stack" data-form="help"><label class="field">Your question
+      <input name="question" placeholder="Type your message…" required maxlength="160"></label><div>${submit("Send")}</div></form>
+      <p id="help-answer" role="status">Hi, Mya! How can I help?</p>
+      ${faq.map(([question], i) => button(question, `faq:${i}`)).join("")}`)}
+    ${row("FAQs", "Open the help topics", "help", { to: "help/faq" })}
+    ${row("Email Support", "Preview a sample support request", "message", { action: "support:email" })}
+    ${row("Call Support", "View the sample help desk contact", "help", { action: "support:call" })}</div>`,
+  "help/faq": () => head("FAQs", "Answers for common demo tasks.", "help") +
+    `<div class="stack">${faq.map(([q, a]) => card(`<h2>${esc(q)}</h2><p>${esc(a)}</p>`)).join("")}</div>`,
+  about: () => head("About CampusHub", "Your Campus, Connected.", "settings") + `<div class="stack">
+    ${card(`<h2>CampusHub</h2><p>A browser simulation based on the original college mobile-app wireframe.</p>
+    <a href="../assets/project-artifacts/CampusHub_Clickable_Prototype.pdf" target="_blank" rel="noopener">Open original clickable PDF</a>`)}
+    ${row("Terms & Policies", "Demo use and limitations", "book", { action: "terms" })}
+    ${row("Privacy Policy", "What this simulation stores locally", "info", { action: "privacy" })}</div>`,
+
+  signin: () => head("Sign In", "Try the wireframe’s sample sign-in flow. No real account is needed.") +
+    card(`<div class="stack">${textField("Email", "student@example.test", "email")}${textField("Password", "demo-only", "password")}
+      ${link("mfa", "Sign In", "primary")}${button("Forgot Password?", "forgot")}${link("register", "Create New Account")}
+      ${link("home", "Skip to Demo Home")}</div>`),
+  register: () => head("Create Your Account", "These sample details are read-only.", "signin") +
+    card(`<div class="stack">${textField("First Name", "Mya")}${textField("Last Name", "Mingling")}
+      ${textField("Student Email", "student@example.test", "email")}${textField("Student ID", "DEMO-105")}
+      ${textField("Password", "demo-only", "password")}${textField("Confirm Password", "demo-only", "password")}
+      ${textField("Phone #", "555-0100", "tel")}${link("verify/register", "Create Account", "primary")}
+      <div class="cluster">${button("Terms of Use", "terms")}${button("Privacy Policy", "privacy")}</div></div>`),
+  mfa: () => head("Multi-Factor Authentication", "Choose a simulated way to receive your verification code.", "signin") +
+    `<div class="stack">${row("Email", "student@example.test", "message", { to: "verify/email" })}
+    ${row("Phone (SMS)", "Sample number ending in 0100", "help", { to: "verify/sms" })}
+    ${row("Need Help? Contact Support", "Open the support screen", "help", { to: "help" })}</div>`,
+  "verify/email": () => verifyScreen("email", "mfa"),
+  "verify/sms": () => verifyScreen("SMS", "mfa"),
+  "verify/register": () => verifyScreen("email", "register"),
+};
+
+function messagesScreen(section) {
+  const opts = [["messages", "Inbox"], ["groups", "Groups"], ["announcements", "Announcements"]];
+  const items = section === "announcements" ? announcements.map(([title, text, date, to], i) =>
+    row(title, `${date} · ${text}`, "bell", to ? { to } : { action: `announcement:${i}` })) :
+    threads.flatMap(([title, text, date, type], i) => section === "groups" && type !== "groups" ? [] :
+      [row(title, `${date} · ${text}`, "message", { action: `thread:${i}` })]);
+  return head("Messages", "Inbox, groups, and campus announcements.") + `<div class="stack">${segments(opts)}${items.join("")}
+    ${section === "announcements" ? `<div>${button("All Announcements", "all-announcements")}</div>` : ""}</div>`;
+}
+
+function roomsScreen(mine) {
+  const reserved = state.bookings.map(({ id, purpose }) => {
+    const slot = assignedSlots.find((item) => item.id === id);
+    return card(`<div class="cluster between"><h2>Room ${esc(slot.room)} · ${esc(slot.time)}</h2>${pill("Reserved")}</div>
+      <p>${esc(purpose)}</p><div>${button("Cancel Reservation", `cancel:${id}`)}</div>`);
+  }).join("");
+  return head("Study Rooms", "Library study rooms · 90-minute sample reservations", "resources") +
+    `<div class="stack">${segments([["rooms", "Reserve a Room"], ["rooms/mine", `My Reservations (${state.bookings.length})`]])}
+    ${mine ? reserved || empty("No reservations yet. Choose a room to make one.") : rooms.map(([room, seats, slots]) => {
+      const available = slots.filter(([id, , taken]) => !taken && !state.bookings.some((item) => item.id === id)).length;
+      return card(`<div class="cluster between"><h2>Room ${esc(room)}</h2>${pill(`Seats ${seats}`)}</div>
+        <div class="cluster between"><small>${available} available time slots</small>${button(`Reserve Room ${room}`, `room:${room}`, "primary")}</div>`);
+    }).join("")}
+    ${row("Contact Student Support", "Need a larger space or have questions?", "help", { to: "support" })}</div>`;
+}
+
+function eventCards() {
+  return events.filter(([, , , kind]) => eventFilter === "all" || kind === eventFilter).map(([id, title, date, kind, description]) => {
+    const saved = state.rsvps.includes(id);
+    return card(`<div class="cluster between"><h2>${esc(title)}</h2>${pill(date)}</div><p>${esc(description)}</p>
+      <div class="cluster between"><small>${esc(kind)}</small>${button(saved ? "Interested / RSVP Saved" : "RSVP", `rsvp:${id}`,
+        saved ? "chip" : "", `aria-label="${esc(`${saved ? "Interested / RSVP Saved" : "RSVP"}: ${title}`)}" aria-pressed="${saved}"`)}</div>`);
+  }).join("");
+}
+
+function books() {
+  const query = libraryQuery.trim().toLowerCase();
+  return libraryBooks.flatMap(([title, hint], i) => title.toLowerCase().includes(query) ?
+    [row(title, hint, "book", { action: `book:${i}` })] : []).join("") || empty("No books match that search.");
+}
+
+function mapResults() {
+  const query = mapQuery.trim().toLowerCase();
+  return locations.filter(([, label]) => label.toLowerCase().includes(query)).map(([to, label, hint]) =>
+    row(label, hint, "map", { to: `map/${to}` })).join("") || empty("No campus locations match that search.");
+}
+
+function noticeSettings(email) {
+  const opts = [["announcements", "Announcements"], ["messages", "New Messages"], ["events", "Event Reminders"], ["deadlines", "Assignment Deadlines"]];
+  return head("Notifications", "Preferences are saved in this browser. No notifications are sent.", "settings") +
+    `<div class="stack">${segments([["notifications", "Push Notifications"], ["notifications/email", "Email Notifications"]])}
+    ${email ? "" : card(`<h2>Push Notifications</h2><div>${choice("Enable Push Notifications", "push")}</div>`)}
+    ${opts.map(([key, label]) => card(`<h2>${esc(label)}</h2><div>${choice(label, `${email ? "email" : "notice"}-${key}`)}</div>`)).join("")}</div>`;
+}
+
+function verifyScreen(channel, back) {
+  return head("Enter Verification Code", `No ${channel} was sent. Use the sample code shown below.`, back) +
+    card(`<form data-form="verify" class="stack"><label class="field">Demo verification code
+      <input inputmode="numeric" name="code" required maxlength="6" pattern="123456" title="Enter the demo code 123456"></label>
+      <p>Demo code: <strong>123456</strong></p><div class="cluster">${submit("Verify")}
+      ${button("Resend Verification Code", "resend")}</div></form>`);
+}
+
+const supportDetails = {
+  library: ["Library Help Desk", "This is a sample contact. In a campus deployment, the library help desk would receive your request."],
+  email: ["Email Support", "Sample address: support@example.test. Nothing is sent from this demo."],
+  call: ["Call Support", "Sample number: (555) 010-0100. This demo does not place calls."],
+};
+const supportServices = [
+  ["Advising", "Talk through course planning, degree requirements, and registration."],
+  ["Tutoring", "Find peer tutoring and academic skills support."],
+  ["Counseling", "Find campus well-being services. This sample app cannot make appointments."],
+  ["Financial Aid", "Get help with aid applications and enrollment questions."],
+];
+const collections = [
+  ["Articles and databases", "Sample collection: research journals, conference papers, and newspapers."],
+  ["eBooks", "Sample collection: course texts, reference books, and technology handbooks."],
+  ["Research guides", "Sample guides: citing sources, starting a search, and evaluating evidence."],
+];
+
+function reserve(room) {
+  const record = rooms.find(([letter]) => letter === room);
+  if (!record) return;
+  const [, seats, slots] = record;
+  dialog(`Reserve Room ${room}`, `<form class="stack" data-form="dialog">
+    <p>Seats ${seats} · 90-minute sample reservation</p>
+    <label class="field">Start time<select name="slot" required>
+      ${slots.map(([id, time, taken]) => {
+        const unavailable = taken || state.bookings.some((item) => item.id === id);
+        return `<option value="${id}"${unavailable ? " disabled" : ""}>${esc(time)}${unavailable ? " · Unavailable" : ""}</option>`;
+      }).join("")}</select></label>
+    <label class="field">Study purpose<input name="purpose" maxlength="60" placeholder="Group Study Session"></label>
+    <div class="cluster">${submit("Confirm Reservation")}${button("Cancel", "close-dialog")}</div></form>`, (data) => {
+    const id = data.get("slot");
+    if (!slots.some(([slotId, , taken]) => slotId === id && !taken) || state.bookings.some((item) => item.id === id)) {
+      announce("That time is unavailable. Choose another slot.");
+      return;
+    }
+    state.bookings.push({ id, purpose: String(data.get("purpose") || "").trim() || "Group Study Session" });
+    update(`Room ${room} reserved. See My Reservations.`, `room:${room}`);
+  });
+}
+
+function campusPayment(service, price) {
+  const label = service === "laundry" ? "Dryer cycle" : "Dining purchase";
+  if (state.balance < price) {
+    info("Not Enough Demo Funds", "Use Add Funds to increase the sample balance.");
+    return;
+  }
+  confirm("Simulated NFC Payment", `${label}: ${dollars(price)}. No card reader or real money is used.`, "Confirm Demo Payment", () => {
+    if (state.balance < price) return;
+    state.balance -= price;
+    if (service === "laundry") state.laundry = true;
+    update(`${label} recorded. Demo balance: ${dollars(state.balance)}.`, `${service}-pay`);
+  });
+}
+
+function action(command) {
+  const [name, arg] = command.split(":");
+  switch (name) {
+    case "close-dialog": modal.close(); break;
+    case "room": reserve(arg); break;
+    case "cancel": {
+      const item = assignedSlots.find(({ id }) => id === arg);
+      if (!item) break;
+      confirm("Cancel Reservation?", `Release Room ${item.room} at ${item.time}?`, "Cancel Reservation", () => {
+        state.bookings = state.bookings.filter(({ id }) => id !== arg);
+        update("Reservation canceled. The time slot is available again.");
+      });
+      break;
+    }
+    case "rsvp": {
+      if (!events.some(([id]) => id === arg)) break;
+      const saved = state.rsvps.includes(arg);
+      state.rsvps = saved ? state.rsvps.filter((id) => id !== arg) : [...state.rsvps, arg];
+      update(saved ? "RSVP removed." : "RSVP saved in this browser.", command);
+      break;
+    }
+    case "thread": if (threads[arg]) info(threads[arg][0], threads[arg][1]); break;
+    case "announcement": if (announcements[arg]) info(announcements[arg][0], announcements[arg][1]); break;
+    case "all-announcements":
+      dialog("All Announcements", `<div class="stack">${announcements.map(([title, text, date, to]) =>
+        card(`<h3>${esc(title)}</h3><small>${esc(date)}</small><p>${esc(text)}</p>${to ? `<div>${link(to, "Open Resource")}</div>` : ""}`)).join("")}</div>`);
+      break;
+    case "upcoming": info("Upcoming Courses", "Sample plan: Cloud Security and Software Design in the next term."); break;
+    case "history": info("Academic History", "Sample record: Intro to Networking (A), Programming Foundations (A), and Statistics (B)."); break;
+    case "housing-call": info("Housing Office", "Sample number: (505) 123-4567. This demo does not place calls."); break;
+    case "door":
+      confirm(state.unlocked ? "Lock the Demo Door?" : "Unlock the Demo Door?", "This changes the on-screen status only. No real lock is controlled.",
+        state.unlocked ? "Lock Door" : "Unlock Door", () => {
+          state.unlocked = !state.unlocked;
+          update(state.unlocked ? "Demo door unlocked." : "Demo door locked.", command);
+        });
+      break;
+    case "library-nfc": info("Library Pass Ready", "Sample student pass presented at the library desk. Your device’s NFC was not used."); break;
+    case "collection": if (collections[arg]) info(...collections[arg]); break;
+    case "book": if (libraryBooks[arg]) info(...libraryBooks[arg]); break;
+    case "renew":
+      state.preferences.renewed = true;
+      update("Sample book renewed through June 10.");
+      break;
+    case "add-funds":
+      confirm("Add Demo Funds?", "Add $10.00 to your sample campus balance. No money or payment details are involved.", "Add $10.00", () => {
+        state.balance += 1000;
+        update(`Demo balance: ${dollars(state.balance)}.`, command);
+      });
+      break;
+    case "laundry-scan": case "dining-scan":
+      info("Student ID Ready", "Sample pass for Mya · Demo ID 105. This preview does not open your camera or scan a physical card.");
+      break;
+    case "laundry-pay": campusPayment("laundry", 100); break;
+    case "dining-pay": campusPayment("dining", 500); break;
+    case "laundry-track":
+      state.laundry = !state.laundry;
+      if (!state.laundry) state.laundryAlert = false;
+      update(state.laundry ? "Dryer 2 added to My Laundry." : "Dryer 2 removed.", command);
+      break;
+    case "laundry-alert":
+      state.laundryAlert = !state.laundryAlert;
+      if (state.laundryAlert) state.laundry = true;
+      update(state.laundryAlert ? "Done alert saved in this demo. No device notification will be sent." : "Done alert turned off.", command);
+      break;
+    case "parking-scan": case "parking-nfc":
+      info("Sample Parking Pass Ready", "Demo pass 2525 is ready for the gate. No physical gate or device NFC is controlled.");
+      break;
+    case "parking-history":
+      info("Parking History", "May 14 · East Garage entry at 8:42 AM. May 13 · East Garage exit at 4:18 PM. Sample activity only.");
+      break;
+    case "student-support": if (supportServices[arg]) info(...supportServices[arg]); break;
+    case "support": if (Object.hasOwn(supportDetails, arg)) info(...supportDetails[arg]); break;
+    case "faq": if (faq[arg]) info(...faq[arg]); break;
+    case "pref":
+      state.preferences[arg] = !state.preferences[arg];
+      update(state.preferences[arg] ? "Preference on." : "Preference off.", command);
+      break;
+    case "language":
+      if (!Object.hasOwn(languages, arg)) break;
+      state.language = arg;
+      update("Navigation language updated.", command);
+      break;
+    case "add-card":
+      confirm(state.extraCard ? "Remove Demo Card?" : "Add a Sample Card?",
+        "CampusHub only uses preset sample cards. No card details are collected.",
+        state.extraCard ? "Remove Demo Card" : "Add Demo Card", () => {
+          state.extraCard = !state.extraCard;
+          update(state.extraCard ? "Sample card added." : "Sample card removed.", command);
+        });
+      break;
+    case "terms": info("Terms & Policies", "CampusHub is a portfolio simulation, not a university service. All transactions and access controls are simulated."); break;
+    case "privacy": info("Privacy Policy", "Reservations, RSVPs, and preferences stay in your browser. Use Reset Demo to clear them. Don’t enter real account or payment details."); break;
+    case "logout":
+      confirm("Log Out of the Demo?", "This opens the sample sign-in screen. Your demo preferences and reservations stay saved.", "Logout", () => {
+        modal.close();
+        location.hash = "signin";
+      });
+      break;
+    case "reset":
+      confirm("Reset Demo?", "Remove your browser’s sample bookings, RSVPs, campus balance changes, and preferences.", "Reset Demo", () => {
+        state = defaults();
+        mapQuery = libraryQuery = "";
+        eventFilter = "all";
+        update("Demo reset.", command);
+      });
+      break;
+    case "forgot":
+      info("Forgot Password?", "No account or email is required. Use the sample sign-in and demo verification code to continue.", "mfa", "Continue to Demo Sign In");
+      break;
+    case "resend": announce("Demo code: 123456. No message was sent."); break;
+  }
+}
+
+document.addEventListener("click", (event) => {
+  if (event.target.closest(".skip")) {
+    event.preventDefault();
+    main.focus();
+    return;
+  }
+  const control = event.target.closest("button[data-action]");
+  if (control) action(control.dataset.action);
+  else if (modal.open && event.target.closest('a[href^="#"]')) modal.close();
+});
+
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!form.matches("form[data-form]")) return;
+  event.preventDefault();
+  const data = new FormData(form);
+  if (form.dataset.form === "dialog") confirmAction?.(data);
+  if (form.dataset.form === "verify" && data.get("code") === "123456") {
+    location.hash = "home";
+    announce("Demo verification complete. Welcome back!");
+  }
+  if (form.dataset.form === "help") {
+    const question = String(data.get("question")).toLowerCase();
+    const topic = [/room|book|reserv/, /laundry|wash|dry/, /pay|card|fund/].findIndex((pattern) => pattern.test(question));
+    document.querySelector("#help-answer").textContent = faq[topic]?.[1] ||
+      "I can help with study rooms, laundry, and sample payments. For other topics, try FAQs or Student Support.";
+    form.reset();
+  }
+});
+
+document.addEventListener("input", (event) => {
+  if (event.target.dataset.input === "library") {
+    libraryQuery = event.target.value;
+    document.querySelector("#book-results").innerHTML = books();
+  }
+  if (event.target.dataset.input === "map") {
+    mapQuery = event.target.value;
+    document.querySelector("#map-results").innerHTML = mapResults();
+  }
+});
+
+document.addEventListener("change", (event) => {
+  if (event.target.dataset.input === "events") {
+    eventFilter = event.target.value;
+    document.querySelector("#event-results").innerHTML = eventCards();
+  }
+});
+
+window.addEventListener("hashchange", () => {
+  if (modal.open) modal.close();
+  render(true);
+  if (state.preferences.reader && !toast.textContent) announce(`${main.querySelector("h1").textContent} screen`);
+});
+
+// Chrome's Desktop site mode can ignore the viewport tag on a phone. Keep its
+// phone-sized design readable without changing pinch zoom or real desktop layouts.
+const phoneInput = matchMedia("(hover: none) and (pointer: coarse)");
+function fitPhoneDesktopMode() {
+  const width = screen.width;
+  const ratio = innerWidth / width;
+  const forced = phoneInput.matches && width > 0 && width <= 600 && ratio >= 1.5;
+  document.documentElement.classList.toggle("desktop-site-phone", forced);
+  if (forced) document.documentElement.style.setProperty("--phone-scale", ratio);
+  else document.documentElement.style.removeProperty("--phone-scale");
+}
+window.addEventListener("resize", fitPhoneDesktopMode);
+phoneInput.addEventListener("change", fitPhoneDesktopMode);
+fitPhoneDesktopMode();
+render();

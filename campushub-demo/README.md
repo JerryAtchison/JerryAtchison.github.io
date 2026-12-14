@@ -1,17 +1,14 @@
-# CampusHub — Recruiter Demo (Wireframe-Aligned GitHub Pages Build)
+# CampusHub mobile app simulation
 
-A self-contained, mobile-first student portal and study room booking demo built from the **D799 CampusHub** clickable wireframe using vanilla HTML, CSS, and JavaScript.
+The browser demo follows the [original college wireframe](../assets/project-artifacts/CampusHub_Clickable_Prototype.pdf) and keeps the same phone-sized layout and bottom tabs on mobile and desktop. It runs from GitHub Pages at `/campushub-demo/` with no build or backend. Serve the repository over HTTP to test locally; direct `file://` access cannot load the JavaScript modules.
 
-## Wireframe Alignment
-- **Brand & Persona:** CampusHub (*"Your Campus, Connected."*), featuring **Mya** (`Good Morning, Mya!`, `Thursday, May 14`) and Quick Access tiles.
-- **Courses (Spring 2026):** Cloud Computing (`CC-342`), Discrete Math (`MAT-230`), Physics (`PHY-221`), and Network Security (`NIS-225`) with room numbers, days, and instructors.
-- **Campus Events:** Career Fair, Basketball Game, Pool Competition, and Improv Workshop with simulated RSVP toggles.
-- **Study Rooms:** **Reserve a Room** and **My Reservations** tabs covering **Room A – Room E** (4 to 10 seats) with interactive time slots, confirmation modal, cancellation, and two-step **Reset Demo**.
+| Original PDF pages | In the browser demo |
+| --- | --- |
+| 1, 30 | Screen overview and trailing blank page; not app screens. |
+| 2–7 | Sample sign-in, account creation, email and SMS verification. Open Settings → Logout to try these screens. |
+| 8–12 | Mya’s Home, Quick Access, Courses, Grades, Messages, Groups, and Announcements. |
+| 13–20 | Campus Resources: Housing, Library, Study Rooms, Laundry, Dining, Recreation, Parking, and Student Support. |
+| 21–22 | Searchable campus map, event filters, and RSVP save/remove. |
+| 23–29 | Settings, accessibility controls, navigation language, notification preferences, sample payment methods, scripted support, and demo policies. |
 
-## Adding to Your Existing GitHub Pages Portfolio
-1. Unzip `campushub-github-pages-demo-v3.zip` and place the `campushub-demo/` folder inside your existing portfolio repo (for example, `demos/campushub/` or `campushub-demo/`).
-2. Link to `./campushub-demo/index.html` from your portfolio's CampusHub project card.
-3. Because all CSS, JS, and SVG assets use relative `./assets/...` paths, it works cleanly under any GitHub Pages subpath with zero configuration.
-
-## Future Full-Stack Phase (Not Included Here)
-Zero backend, secrets, real login, payments, or external APIs. Flask/SQLite and AWS deployment are reserved for a later phase.
+Try **Resources → Study Rooms → Reserve Room A → Confirm Reservation**, then cancel it from **My Reservations**. Sample bookings, RSVPs, balances, and preferences are stored only in this browser; **Settings → Reset Demo** clears them. Supported saved bookings and RSVPs from the previous demo are carried over. Sign-in, campus access, scans, NFC, payments, support, and notifications are simulated: no real account, campus system, external AI, or payment provider is contacted.

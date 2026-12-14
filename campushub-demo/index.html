@@ -1,234 +1,43 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CampusHub — Your Campus, Connected.</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/img/mascot-owl.svg" />
-  <link rel="stylesheet" href="./assets/css/styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#075b48">
+  <meta name="description" content="Try CampusHub, an interactive college app simulation based on the original mobile wireframe.">
+  <title>CampusHub | Your campus, connected</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/img/campus-mark.svg">
+  <link rel="stylesheet" href="./assets/css/campus-app.css">
 </head>
 <body>
-  <div class="demo-banner" role="region" aria-label="Simulation notice">
-    <div class="banner-inner">
-      <span class="badge-sim">Simulated Demo</span>
-      <p>Bookings and RSVPs are stored in your browser's <code>localStorage</code> and are <strong>not shared across visitors</strong>.</p>
-      <button type="button" id="reset-demo-btn" class="btn btn-ghost btn-sm" data-confirm="false">Reset Demo</button>
-    </div>
+  <a class="skip" href="#screen">Skip to app content</a>
+  <div class="shell">
+    <header class="app-header">
+      <a class="brand" href="#home">
+        <img class="brand-mark" src="./assets/img/campus-mark.svg" width="32" height="32" alt="">
+        CampusHub
+      </a>
+      <a class="header-alert" href="#announcements" aria-label="Campus announcements">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0l2 6H4zM9 20h6"/></svg>
+      </a>
+    </header>
+    <p class="notice">Sample campus data. No real accounts, payments, or reservations.</p>
+    <main id="screen" class="screen" tabindex="-1">
+      <noscript>
+        <h1>CampusHub</h1>
+        <p>Enable JavaScript to try the simulated college app, or <a href="../assets/project-artifacts/CampusHub_Clickable_Prototype.pdf">open the original clickable PDF</a>.</p>
+      </noscript>
+    </main>
+    <nav id="app-tabs" class="app-tabs" aria-label="CampusHub navigation" hidden></nav>
   </div>
-
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand">
-        <img src="./assets/img/mascot-owl.svg" alt="CampusHub Owl Mascot" class="brand-avatar" width="42" height="42" />
-        <div>
-          <h1 class="brand-title">CampusHub</h1>
-          <p class="brand-subtitle">Your Campus, Connected.</p>
-        </div>
-      </div>
-
-      <nav class="top-nav" aria-label="Primary navigation">
-        <button type="button" class="nav-tab active" data-view="dashboard" aria-current="page">Dashboard</button>
-        <button type="button" class="nav-tab" data-view="courses">Courses</button>
-        <button type="button" class="nav-tab" data-view="events">Events</button>
-        <button type="button" class="nav-tab" data-view="rooms">Study Rooms</button>
-      </nav>
+  <div id="status" class="toast" role="status"></div>
+  <dialog id="app-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title"></h2>
+      <button type="button" class="button dialog-close" data-action="close-dialog">Close</button>
     </div>
-  </header>
-
-  <main class="main-container">
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-
-    <!-- DASHBOARD VIEW -->
-    <section id="view-dashboard" class="view-section active" aria-labelledby="heading-dashboard">
-      <div class="hero-card">
-        <div class="hero-copy">
-          <span class="hero-eyebrow">Thursday, May 14 • Spring 2026</span>
-          <h2 id="heading-dashboard">Good Morning, Mya!</h2>
-          <p>Welcome to your connected campus hub. Jump into your courses, explore campus events, or reserve a study room.</p>
-          <div class="hero-actions">
-            <button type="button" class="btn btn-light" data-jump="rooms">+ Reserve a Study Room</button>
-            <button type="button" class="btn btn-outline-light" data-jump="events">Campus Events</button>
-          </div>
-        </div>
-        <div class="hero-art">
-          <img src="./assets/img/hero-campus.svg" alt="Illustration of the CampusHub college quad and library" />
-        </div>
-      </div>
-
-      <!-- Wireframe-aligned Quick Access Grid -->
-      <div class="quick-access-wrap">
-        <h3 class="sub-heading">Quick Access</h3>
-        <div class="quick-grid">
-          <button type="button" class="quick-tile" data-jump="courses">
-            <span class="quick-icon" aria-hidden="true">📚</span>
-            <strong>Courses</strong>
-            <span class="quick-meta">4 Enrolled</span>
-          </button>
-          <button type="button" class="quick-tile" data-jump="rooms">
-            <span class="quick-icon" aria-hidden="true">🏛️</span>
-            <strong>Study Rooms</strong>
-            <span class="quick-meta"><span id="qa-bookings">1</span> Active</span>
-          </button>
-          <button type="button" class="quick-tile" data-jump="events">
-            <span class="quick-icon" aria-hidden="true">📅</span>
-            <strong>Events</strong>
-            <span class="quick-meta"><span id="qa-rsvps">1</span> Liked</span>
-          </button>
-          <button type="button" class="quick-tile" data-jump="rooms" data-room-tab="mine">
-            <span class="quick-icon" aria-hidden="true">🔖</span>
-            <strong>My Reservations</strong>
-            <span class="quick-meta">Local Only</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="dashboard-split">
-        <article class="card">
-          <div class="card-header">
-            <h3>My Simulated Study Room Reservations</h3>
-            <span class="pill pill-info">Local Only</span>
-          </div>
-          <p class="sim-note">Reservations survive page refresh in this browser only and are not shared across visitors.</p>
-          <div id="dashboard-bookings-list" class="stack-list"></div>
-        </article>
-
-        <article class="card">
-          <div class="card-header">
-            <h3>Spring 2026 Schedule</h3>
-            <button type="button" class="link-btn" data-jump="courses">All Courses →</button>
-          </div>
-          <ul class="timeline-list" id="dashboard-schedule"></ul>
-        </article>
-      </div>
-    </section>
-
-    <!-- COURSES VIEW -->
-    <section id="view-courses" class="view-section" aria-labelledby="heading-courses" hidden>
-      <div class="section-header">
-        <div>
-          <h2 id="heading-courses">My Courses — Spring 2026</h2>
-          <p class="muted">Enrolled classes, rooms, and instructors from your CampusHub schedule.</p>
-        </div>
-        <div class="filter-group">
-          <label for="course-filter" class="sr-only">Filter courses by day</label>
-          <select id="course-filter" class="select-input">
-            <option value="all">All Class Days</option>
-            <option value="Mon/Wed">Monday, Wednesday</option>
-            <option value="Tue/Thu">Tuesday, Thursday</option>
-          </select>
-        </div>
-      </div>
-      <div id="courses-grid" class="cards-grid"></div>
-    </section>
-
-    <!-- EVENTS VIEW -->
-    <section id="view-events" class="view-section" aria-labelledby="heading-events" hidden>
-      <div class="section-header">
-        <div>
-          <h2 id="heading-events">Campus Events</h2>
-          <p class="muted">Tap to RSVP / bookmark events—saved locally in your browser.</p>
-        </div>
-        <div class="filter-group">
-          <label for="event-category-filter" class="sr-only">Filter events</label>
-          <select id="event-category-filter" class="select-input">
-            <option value="all">All Events</option>
-            <option value="Career">Career</option>
-            <option value="Sports & Rec">Sports &amp; Rec</option>
-            <option value="Workshops">Workshops</option>
-          </select>
-        </div>
-      </div>
-      <div id="events-grid" class="cards-grid"></div>
-    </section>
-
-    <!-- STUDY ROOMS VIEW -->
-    <section id="view-rooms" class="view-section" aria-labelledby="heading-rooms" hidden>
-      <div class="section-header">
-        <div>
-          <h2 id="heading-rooms">Study Rooms</h2>
-          <p class="muted">Reserve a room slot or manage your simulated reservations below.</p>
-        </div>
-        <div class="segmented-tabs" role="tablist" aria-label="Study Rooms tabs">
-          <button type="button" class="seg-tab active" role="tab" aria-selected="true" data-room-subtab="reserve">Reserve a Room</button>
-          <button type="button" class="seg-tab" role="tab" aria-selected="false" data-room-subtab="mine">My Reservations (<span id="rooms-booking-count">0</span>)</button>
-        </div>
-      </div>
-
-      <!-- Reserve a Room Panel -->
-      <div id="rooms-panel-reserve">
-        <div class="card study-hero-strip">
-          <div>
-            <strong>Library Study Rooms (Rooms A – E)</strong>
-            <p class="sim-note" style="margin: 0.25rem 0 0;">Click any open time slot to create a simulated reservation. Bookings persist across refreshes in your browser only.</p>
-          </div>
-          <img src="./assets/img/study-pod.svg" alt="" class="strip-art" aria-hidden="true" />
-        </div>
-        <div id="rooms-grid" class="cards-grid"></div>
-      </div>
-
-      <!-- My Reservations Panel -->
-      <div id="rooms-panel-mine" hidden>
-        <div class="card">
-          <div class="card-header">
-            <h3>My Reservations</h3>
-            <span class="pill pill-info">Simulated • Local Browser Only</span>
-          </div>
-          <p class="sim-note">Cancel any reservation below to immediately release the slot.</p>
-          <div id="rooms-bookings-list" class="stack-list"></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="app-footer">
-    <div class="footer-inner">
-      <p><strong>CampusHub Recruiter Demo</strong> — Built from the D799 CampusHub mobile wireframe using static HTML/CSS/JS.</p>
-      <p class="muted">Simulated local storage only (no backend, secrets, or real login). Flask/SQLite and AWS are reserved for a later full-stack phase.</p>
-    </div>
-  </footer>
-
-  <!-- BOOKING MODAL -->
-  <div id="booking-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modal-title">Reserve Study Room</h3>
-        <button type="button" id="close-modal-btn" class="icon-btn" aria-label="Close modal">✕</button>
-      </div>
-      <form id="booking-form">
-        <p class="sim-alert"><strong>Simulated Reservation:</strong> Stored only in your browser's local storage and not shared with other visitors.</p>
-        <div class="modal-summary" id="modal-slot-summary"></div>
-        <div class="form-group">
-          <label for="booking-purpose">Study Purpose / Group Label</label>
-          <input type="text" id="booking-purpose" class="text-input" maxlength="60" placeholder="e.g., CC-342 Cloud Computing Study Group" required />
-        </div>
-        <div class="modal-actions">
-          <button type="button" id="cancel-modal-btn" class="btn btn-ghost">Cancel</button>
-          <button type="submit" class="btn btn-primary">Confirm Reservation</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- BOTTOM MOBILE NAV -->
-  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
-    <button type="button" class="mobile-tab active" data-view="dashboard">
-      <span class="tab-icon" aria-hidden="true">⌂</span>
-      <span>Home</span>
-    </button>
-    <button type="button" class="mobile-tab" data-view="courses">
-      <span class="tab-icon" aria-hidden="true">▤</span>
-      <span>Courses</span>
-    </button>
-    <button type="button" class="mobile-tab" data-view="events">
-      <span class="tab-icon" aria-hidden="true">★</span>
-      <span>Events</span>
-    </button>
-    <button type="button" class="mobile-tab" data-view="rooms">
-      <span class="tab-icon" aria-hidden="true">◫</span>
-      <span>Rooms</span>
-    </button>
-  </nav>
-
-  <script src="./assets/js/app.js"></script>
+    <div class="dialog-content" id="dialog-content"></div>
+  </dialog>
+  <script type="module" src="./assets/js/campus-app.mjs"></script>
 </body>
 </html>
