@@ -6,6 +6,7 @@ import {
   activities, campusWeek, careerTopics, catalog, degrees, discussions, earnedPoints, hrTopics,
   points, readProgress, shufflePick, taskComplete, weeklyBonus, weekRule,
 } from "./campus-life.mjs?v=weekly-preview";
+import { mapDestinations, mapIllustration, mapStarts, walkingRoute } from "./campus-map.mjs?v=map-preview";
 
 const KEY = "campushub_mobile_demo_v1";
 const LEGACY_KEY = "campushub_recruiter_demo_v3";
@@ -66,7 +67,10 @@ let practicePick;
 let memoryOnly = false;
 let eventFilter = "all";
 let mapQuery = "";
+let mapStart = "student-center";
+let mapDestination = "library";
 let libraryQuery = "";
+const mapLocations = [...locations, ["laundry", "Laundry", "Maple Hall · Northeast walk"]];
 
 const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -343,15 +347,8 @@ const screens = {
       ${row("Career Resources", "Plan an internship or job search", "card", { to: "career" })}
       ${row("Help & Support", "CampusHub support and FAQs", "help", { to: "help" })}</div>`,
 
-  map: () => head("Campus Map", "Explore a sample map of campus.", "home") + `<div class="stack">
-    <label class="field">Search campus<input type="search" data-input="map" value="${esc(mapQuery)}" placeholder="Search…"></label>
-    <div class="map" aria-label="Illustrated campus locations">${locations.map(([to, label]) =>
-      `<a href="#map/${to}">${esc(label)}</a>`).join("")}<small>You are here · Main quad</small></div>
-    <h2>Featured Locations</h2><div class="stack" id="map-results">${mapResults()}</div></div>`,
-  ...Object.fromEntries(locations.map(([to, label, hint]) => [`map/${to}`, () => head(label, hint, "map") +
-    card(`<h2>From the Main Quad</h2><p>Follow the ${esc(hint.split(" · ").at(-1).toLowerCase())}. Directions are illustrative.</p>
-    <div class="cluster">${link(to === "building" ? "support" : to, to === "building" ? "Open Student Support" : `Open ${label}`)}
-    ${activityButton("map", "Mark Location Explored")}</div>`)])),
+  map: () => mapScreen(),
+  ...Object.fromEntries(mapLocations.map(([to, label, hint]) => [`map/${to}`, () => mapLocation(to, label, hint)])),
 
   events: () => eventsScreen(false),
   "events/career": () => eventsScreen(true),
@@ -635,8 +632,61 @@ function books() {
 
 function mapResults() {
   const query = mapQuery.trim().toLowerCase();
-  return locations.filter(([, label]) => label.toLowerCase().includes(query)).map(([to, label, hint]) =>
+  return mapLocations.filter(([, label]) => label.toLowerCase().includes(query)).map(([to, label, hint]) =>
     row(label, hint, "map", { to: `map/${to}` })).join("") || empty("No campus locations match that search.");
+}
+
+function mapScreen() {
+  const route = walkingRoute(mapStart, mapDestination);
+  const { to, action } = mapDestinations[mapDestination];
+  return head("Campus Map", "Illustrated campus routes with sample walking times. No device location is used.", "home") +
+    `<div class="stack">
+    ${card(`<div class="field"><label for="map-start">Demo location</label><select id="map-start" data-input="map-start">
+    ${Object.entries(mapStarts).map(([id, { label }]) =>
+      `<option value="${id}"${id === mapStart ? " selected" : ""}>${label}</option>`).join("")}</select></div>
+    <figure class="campus-map">
+      ${mapIllustration(route)}
+      <div class="map-destinations" role="group" aria-label="Walking destinations">
+        ${Object.entries(mapDestinations).map(([id, { label }]) =>
+          button(label, `map-destination:${id}`, `map-pin map-pin-${id}`, `aria-pressed="${id === mapDestination}"`)).join("")}
+      </div>
+    </figure>
+    <p class="map-legend"><span aria-hidden="true"></span>You are here: <strong id="map-origin-name">${mapStarts[mapStart].label}</strong></p>
+    <div class="map-route" role="status" aria-atomic="true">
+      <h2 id="map-overview">${route.overview}</h2><p id="map-directions">${route.directions}</p>
+    </div>
+    <div class="cluster">${link(to, action, "primary map-action")}${link(`map/${mapDestination}`, "Explore this location", "map-explore")}</div>`)}
+    <h2>Featured Locations</h2>
+    <label class="field">Search campus<input type="search" data-input="map" value="${esc(mapQuery)}" placeholder="Search…"></label>
+    <div class="stack" id="map-results">${mapResults()}</div></div>`;
+}
+
+function updateMapRoute() {
+  const { path, marker, overview, directions } = walkingRoute(mapStart, mapDestination);
+  const { to, action } = mapDestinations[mapDestination];
+  main.querySelector(".campus-walk").setAttribute("d", path);
+  main.querySelector(".campus-origin").setAttribute("transform", marker);
+  main.querySelector("#map-origin-name").textContent = mapStarts[mapStart].label;
+  main.querySelector("#map-overview").textContent = overview;
+  main.querySelector("#map-directions").textContent = directions;
+  const actionLink = main.querySelector(".map-action");
+  actionLink.href = `#${to}`;
+  actionLink.textContent = action;
+  main.querySelector(".map-explore").href = `#map/${mapDestination}`;
+  main.querySelectorAll(".map-pin").forEach((pin) =>
+    pin.setAttribute("aria-pressed", String(pin.dataset.action === `map-destination:${mapDestination}`)));
+}
+
+function mapLocation(id, label, hint) {
+  const destination = mapDestinations[id];
+  const route = destination && walkingRoute(mapStart, id);
+  const resourceLink = id === "building" ? link("support", "Open Student Support") :
+    id !== "laundry" ? link(id, `Open ${label}`) : "";
+  return head(label, hint, "map") + card(`
+    <h2>${route ? route.overview : "From the Main Quad"}</h2>
+    <p>${route ? route.directions : `Follow the ${esc(hint.split(" · ").at(-1).toLowerCase())}.`} Directions are illustrative.</p>
+    <div class="cluster">${destination ? link(destination.to, destination.action, "primary") : ""}${resourceLink}
+    ${activityButton("map", "Mark Location Explored")}</div>`);
 }
 
 function noticeSettings(email) {
@@ -941,6 +991,8 @@ function action(command) {
         state = defaults();
         practicePick = undefined;
         mapQuery = libraryQuery = "";
+        mapStart = "student-center";
+        mapDestination = "library";
         eventFilter = "all";
         update("Demo reset.", command);
       });
@@ -960,6 +1012,14 @@ document.addEventListener("click", (event) => {
   }
   const control = event.target.closest("button[data-action]");
   if (control) {
+    if (control.classList.contains("map-pin")) {
+      const destination = control.dataset.action.split(":")[1];
+      if (destination !== mapDestination && Object.hasOwn(mapDestinations, destination)) {
+        mapDestination = destination;
+        updateMapRoute();
+      }
+      return;
+    }
     withLatestState(() => {
       if (control.isConnected && !control.disabled) action(control.dataset.action);
     });
@@ -1051,6 +1111,10 @@ document.addEventListener("input", (event) => {
 });
 
 document.addEventListener("change", (event) => {
+  if (event.target.dataset.input === "map-start" && Object.hasOwn(mapStarts, event.target.value)) {
+    mapStart = event.target.value;
+    updateMapRoute();
+  }
   if (event.target.dataset.input === "events") {
     eventFilter = event.target.value;
     document.querySelector("#event-results").innerHTML = eventCards();
