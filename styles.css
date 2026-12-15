@@ -1081,3 +1081,13 @@ html.wide-phone-viewport{scroll-padding-top:calc((var(--nav-height) + 1rem) * va
     max-height:none
   }
 }
+
+
+/* CampusHub's self-hosted walkthrough */
+.campushub-trailer-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #07111f;
+}
